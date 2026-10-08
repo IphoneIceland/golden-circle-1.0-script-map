@@ -27,10 +27,26 @@
   /* the whole journey, one row. six legs, your position on it */
   /* Six legs fit a phone; ten do not. Rather than shave the stop names down to
      four clipped characters, the row scrolls and the current leg is kept in view. */
+  /* ── THE LEG ROW SCROLLS, AND NOTHING ELSE CHANGES ──────────────────────
+     8 Oct 2026. overflow-x:auto was already here and did nothing, because .leg
+     was flex:1 1 auto — the chips SHRANK to fit instead of overflowing, so with
+     eighteen legs they squeezed to a few clipped characters and the browser
+     saw nothing to scroll. It was a sizing bug wearing a scrolling bug's coat.
+     flex:0 0 auto is the whole fix.
+
+     I then added a wheel handler and a touch handler on top of it, and they
+     stole gestures from the map and the block list — Ritchie: "why is the map
+     and blocks moving when my cursor isn't even on them?" Both are gone. The
+     browser's own horizontal scrolling works perfectly well once the row
+     actually overflows, and it does not need help from me. */
   #track{flex:0 0 auto;display:flex;gap:3px;padding:10px 10px 8px;background:var(--panel2);
-         overflow-x:auto;scrollbar-width:none}
-  #track::-webkit-scrollbar{display:none}
-  .leg{flex:1 1 auto;min-width:0;background:#243039;border-radius:5px;padding:9px 4px 8px;text-align:center;
+         overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+         -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  #track::-webkit-scrollbar{height:6px}
+  #track::-webkit-scrollbar-thumb{background:rgba(212,169,74,.5);border-radius:3px}
+  #track::-webkit-scrollbar-track{background:transparent}
+  .leg{flex:0 0 auto;min-width:64px;max-width:132px;background:#243039;border-radius:5px;
+       padding:9px 8px 8px;text-align:center;
        cursor:pointer;border-top:3px solid transparent;transition:background .15s}
   .leg .ic{font-size:12px;line-height:1}
   .leg .nm{display:block;font:600 9.5px/1.2 var(--sans);color:#7d8fa0;margin-top:3px;
@@ -127,7 +143,7 @@
   #lang option:disabled{color:var(--dim)}
   #pick .step{font-size:11.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim);margin:26px 0 4px}
   #pick h1{margin:0 0 12px}
-  #pick .lead{color:var(--mute);font-size:15px;line-height:1.6;margin:0 0 12px}
+  #pick .buffer{color:var(--mute);font-size:15px;line-height:1.6;margin:0 0 12px}
   #whichtour{margin-top:30px}
   #brief{position:fixed;inset:0;z-index:880;background:var(--bg);overflow-y:auto;
          padding:24px 18px calc(96px + env(safe-area-inset-bottom))}
@@ -261,13 +277,25 @@
   #gpsbtn.on{border-color:var(--accent);color:var(--accent);box-shadow:0 0 14px rgba(212,169,74,.35)}
   #gpsbtn.paused{border-color:var(--accent);color:var(--accent);opacity:.55}
   @keyframes gpspulse{0%{box-shadow:0 0 0 0 rgba(94,200,242,.5)}70%{box-shadow:0 0 0 14px rgba(94,200,242,0)}100%{box-shadow:0 0 0 0 rgba(94,200,242,0)}}
-  .hereptr{width:0;height:0;margin:0 auto;border-left:9px solid transparent;border-right:9px solid transparent;
-    border-bottom:17px solid var(--accent);
-    filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 2px 4px rgba(0,0,0,.95))}
-  .heredot{width:12px;height:12px;border-radius:50%;background:var(--accent);
-    border:2px solid #fff;box-sizing:border-box;animation:herepulse 2.4s ease-out infinite}
-  @keyframes herepulse{0%{box-shadow:0 0 0 0 rgba(212,169,74,.55)}
-    70%{box-shadow:0 0 0 9px rgba(212,169,74,0)}100%{box-shadow:0 0 0 0 rgba(212,169,74,0)}}
+  /* Heading notch — a wedge ON the bus badge's rim, pointing the way we travel.
+     The old free-standing gold triangle is gone: next to a bus badge it was just
+     the pin it replaced, still sitting there. */
+  .heredot::after{content:"";position:absolute;left:50%;top:50%;width:0;height:0;
+    border-left:4.5px solid transparent;border-right:4.5px solid transparent;
+    border-bottom:8px solid var(--accent);
+    transform:translate(-50%,-50%) rotate(var(--hdg,0deg)) translateY(-18px);
+    filter:drop-shadow(0 0 1px #101418)}
+  .heredot.nohdg::after{display:none}
+  /* The bus. A plain dot said "a thing is here"; a bus says "YOU are here, on
+     this bus". Dark disc so it reads on bright satellite and on dark lava,
+     gold rim so it belongs to the same family as the sightline and the chips. */
+  .heredot{position:relative;width:26px;height:26px;border-radius:50%;background:#101418;
+    border:2px solid var(--accent);box-sizing:border-box;display:flex;align-items:center;
+    justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.6);animation:herepulse 2.4s ease-out infinite}
+  .heredot svg{width:16px;height:16px;display:block}
+  @keyframes herepulse{0%{box-shadow:0 1px 4px rgba(0,0,0,.6),0 0 0 0 rgba(212,169,74,.5)}
+    70%{box-shadow:0 1px 4px rgba(0,0,0,.6),0 0 0 12px rgba(212,169,74,0)}
+    100%{box-shadow:0 1px 4px rgba(0,0,0,.6),0 0 0 0 rgba(212,169,74,0)}}
   .gpsdot{width:14px;height:14px;border-radius:50%;background:#5ec8f2;border:2.5px solid #fff;
       animation:gpspulse 2s infinite}
   #resume{display:flex;align-items:center;gap:12px;width:100%;text-align:left;cursor:pointer;
@@ -335,16 +363,38 @@
     #mapcover,#mapexpand,#mapmin{display:none!important}
     #map.mini #gpsbtn{display:flex}
 
-    .slbl{font-size:calc(13px*var(--slblscale,1))}
+    /* the bullet the map is currently pointing at */
+.blist li.lit{position:relative}
+.blist li.lit::before{content:"";position:absolute;left:-14px;top:.35em;bottom:.35em;
+  width:3px;border-radius:2px;background:var(--gold,#d4a94a);opacity:.85}
+.slbl{font-size:calc(13px*var(--slblscale,1))}
   }
   #uptoast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(80px);z-index:9999;
   background:#16161a;color:#d4a94a;border:1px solid #d4a94a;border-radius:12px;padding:.7rem 1.1rem;
   font-weight:600;letter-spacing:.02em;box-shadow:0 6px 24px rgba(0,0,0,.5);cursor:pointer;
   transition:transform .35s ease;white-space:nowrap}
 #uptoast.show{transform:translateX(-50%) translateY(0)}
+  /* today's tour: the only thing on the screen, and it should look like it */
+  #todaycard{display:block;width:100%;text-align:left;cursor:pointer;
+    background:linear-gradient(180deg,#1b1a17,#141311);border:1px solid #d4a94a;
+    border-radius:16px;padding:18px 18px 16px;margin:0 0 10px;color:#eceff3;
+    box-shadow:0 10px 28px rgba(0,0,0,.45)}
+  #todaycard .tdlbl{display:block;font:700 10.5px/1 var(--sans,system-ui);
+    letter-spacing:.16em;color:#d4a94a;margin-bottom:9px}
+  #todaycard b{display:block;font-size:20px;line-height:1.2;margin-bottom:4px}
+  #todaycard .tdsub{display:block;font-size:13px;color:#9aa6b4;line-height:1.45}
+  #notdoday{display:block;width:100%;background:none;border:0;cursor:pointer;
+    color:#8b97a5;font-size:13px;padding:10px 4px 2px;text-decoration:underline;
+    text-underline-offset:3px}
+  #notdoday:hover{color:#d4a94a}
 .sarrow{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;
   border-bottom:10px solid #d4a94a;opacity:.8}
-.slbl{color:#d4a94a;font:600 calc(11px*var(--slblscale,1))/1 -apple-system,system-ui,sans-serif;letter-spacing:.08em;
+/* Leaflet gives a divIcon a 0×0 box. A plain block child of a 0-wide parent is
+   itself 0 wide, so the pill collapsed to a dark circle round the first letter
+   and the rest of the name spilled across the map — the "black hole", 1 Oct.
+   inline-block + absolute lets it size to its own text again. */
+.slbl{position:absolute;left:0;top:0;display:inline-block;width:max-content;
+  color:#d4a94a;font:600 calc(11px*var(--slblscale,1))/1 -apple-system,system-ui,sans-serif;letter-spacing:.08em;
   text-transform:uppercase;white-space:nowrap;background:#16161a;border:1px solid rgba(212,169,74,.55);
   border-radius:.72em;padding:.36em .72em;box-shadow:0 2px 8px rgba(0,0,0,.55)}
 .slbl2{font-size:calc(9.5px*var(--slblscale,1));letter-spacing:.06em;padding:.32em .63em;border-color:rgba(212,169,74,.4);opacity:.95}
@@ -409,6 +459,34 @@
   #gnp .t{font-size:11px}
 }
 @media (prefers-reduced-motion:reduce){#gnp .eq i{animation:none;height:7px}}
+/* THE SIGHTLINE IS A COUNTDOWN. It runs from the pin — the bus — forward to the
+   Location, and it shrinks as you close on it, because its origin is the live
+   fix. Direction and urgency are carried by ONE slow swell running out along it
+   — lazy when there is time, quicker when it is arriving. Nothing strobes;
+   people get travel sick, and a ladder of flickering dashes is not a sightline. */
+/* The dashes DO NOT MOVE (1 Oct). They used to march at 1.1s, 0.45s when
+   closing, which from a moving seat read as a strobing ladder rather than a
+   direction. The dashes are now a still dotted rule and the only thing that
+   moves is the swell inside the stroke. */
+.sight-pulse {
+  animation: none;
+  transition: opacity .6s linear;
+  filter: drop-shadow(0 0 1.5px #0b0d10) drop-shadow(0 1px 2px rgba(0,0,0,.8));
+}
+/* closing — under 2 km, or under a third of the Buffer. The urgency is carried
+   by the swell speeding up, not by the dashes. */
+.sight-pulse.sight-soon { animation: none; }
+/* The pulse lives in the stroke (see sightGradient in the script): one path,
+   one travelling swell. The drop-shadow replaces the old dark casing LINE, so
+   the sightline still reads over snow and cloud without being two lines. */
+/* arriving — the last 200 m. It fades out rather than snapping off, and it
+   NEVER flips round to point out of the back window. */
+.sight-pulse.sight-arrived { opacity: 0 !important; }
+/* Anyone who has asked their phone to stop moving things gets a plain,
+   solid, perfectly readable line instead. */
+@media (prefers-reduced-motion: reduce) {
+  .sight-pulse, .sight-pulse.sight-soon { opacity: .95; }
+}
 </style>
 </head>
 <body>
@@ -570,12 +648,487 @@ function loadScript(src){
     document.head.appendChild(el);
   });
 }
+/* THE BACK OFFICE ACTUALLY CHANGES THE TOUR (25 Sep 2026).
+   Ritchie: "i literally unselected a tour block but they are still in the
+   iGuide app". The editor's matrix wrote a file somebody had to apply on a
+   Mac, so nothing he did there ever reached a phone. It is all online; the
+   laptop had no business being in the loop.
+
+   The worker now serves the saved plan at /app/plan.json. This reads it and
+   takes out any block the plan does not list for this tour. Adds are NOT done
+   here — a block new to a tour needs a pin and a target before it can be
+   spoken over, and inventing those on the phone would put a sightline through
+   a mountain. Removes are safe, immediate, and are what he was reaching for.
+
+   It fails silently and on purpose: no plan, no network, bad JSON — the tour
+   plays exactly as the script says. A guest on a mountain road never loses
+   their tour because a planning file would not load. */
+async function applyPlan(tourId){
+  // THE RUNNING ORDER WAS ALREADY IN THE PLAN AND NOBODY WAS READING IT.
+  // `plan.tours` is an array of { id, blocks:[title,…] } — the order Ritchie
+  // dragged the tour into in the back office. applyPlan fetched that document,
+  // used `removed`, and threw the order away, so he reordered a tour, got
+  // "Saved — order and blocks", and the phone showed the original order.
+  //
+  // Matching is on TITLE, never on id. Block ids are positional and shift the
+  // moment anything upstream is inserted or deleted.
+  //
+  // Two rules it will not break:
+  //   * a title in the plan that the script no longer has is SKIPPED, not
+  //     mourned. One stale title must never empty a leg.
+  //   * a block in the script the plan has never heard of KEEPS ITS PLACE.
+  //     The plan reorders; it does not whitelist. Treating an unlisted block
+  //     as a delete would silently strip every block written after the last
+  //     save — which is the exact bug the `removed` comment below describes.
+  //
+  // Order is applied WITHIN each leg, and legs keep their own order. A block
+  // does not jump between legs on a reorder; that is a different operation and
+  // the back office does not currently express it.
+  // ── OFF. 26 Sep 2026, and it stays off until Ritchie says otherwise. ──────
+  // This shipped and put Brúará in the wrong place on the Golden Circle, on a
+  // day he was driving. The immediate cause was a half-ranked leg (see below),
+  // which is fixed — but fixing that only proved the bigger problem: the saved
+  // plan and the scripts disagree, and I cannot tell from here which one is
+  // right. With the guard in place it still wants to move 37 blocks on 13.0
+  // and 36 on 10.0, and I have no way to verify a single one of those is what
+  // he intended.
+  //
+  // A reorder I cannot verify is a guess, and a guess on the running order is
+  // the guide reading the wrong block at the wrong mountain with guests on the
+  // bus. So: the SCRIPT is the running order. Full stop.
+  //
+  // To turn it back on, set ORDER_FROM_PLAN to true — but first check, tour by
+  // tour, that the plan's order is the order he actually wants. Start with
+  // 13.0 and 10.0, which are the two that disagree most.
+  // ── BACK ON. 28 Sep 2026, and here is why it is now safe. ────────────────
+  // The reason it wanted to move 37 blocks on 13.0 and 36 on 10.0 was never
+  // staleness. The EDITOR was writing the wrong list. `plan.tours` was built
+  // from BOOK — the block LIBRARY, sorted by region and distance from
+  // Reykjavík so the matrix reads sensibly. That is not the order anything is
+  // driven in. The app was being handed the library's sort order and told it
+  // was the running order, so it offered to shuffle 200 blocks across the
+  // fleet into matrix order. That is what put Brúará in the wrong place.
+  //
+  // The editor now writes the tour's own section order (`blocksOf(id)`, which
+  // walks the script), filtered to what is ticked. Measured against the live
+  // scripts immediately afterwards:
+  //
+  //     before the fix   200 blocks would move (49 on 4.0, 44 on 10.0, 37 on 13.0)
+  //     after the fix      0 blocks would move, on all eleven tours
+  //
+  // So turning this on changes nothing today — which is exactly the proof it
+  // is safe. From here, a drag in the back office is the only thing that can
+  // move a block, which is what it was always meant to mean.
+  //
+  // The two guards below stay, and neither is negotiable: a leg with any block
+  // the plan has not heard of is LEFT ALONE, and a plan title the script no
+  // longer has is skipped rather than mourned.
+  // 30 Sep 2026 — BACK OFF AGAIN, and this time the road settled it.
+  //
+  // This was turned on with the note "turning this on changes nothing today —
+  // which is exactly the proof it is safe". That was true then. It is not true
+  // now: it moves SIX blocks on 11.0, and it moves them the wrong way.
+  //
+  // The leg is Borgarnes → Selvallafoss. Cue progress runs 22.0257, 22.2668,
+  // 22.4691, 26.7641, 31.0493, 31.7009 — and the SCRIPT is in exactly that
+  // order. The plan wants Eldborg (22.0257) in FOURTH place, after Ljósufjöll
+  // at 26.7641. So the plan would have the guest's phone list a block after
+  // two blocks that fire later down the road, while Guide Mode — which never
+  // applied the order — kept reading the script and stayed right.
+  //
+  // Guest and mic disagreeing about the running order is the exact failure the
+  // original comment warned about, only inverted: the app was wrong and the
+  // mic was correct. The cue progress is the road, the road is not negotiable,
+  // and the script already agrees with it.
+  //
+  // So: THE SCRIPT IS THE RUNNING ORDER. To move a block, move it in the
+  // script. `_appsync.js --strict` now holds this closed at deploy time.
+  // ORDER_FROM_PLAN is gone. It was switched off on 26 Sep because the plan
+  // could not be trusted; the plan now records the leg as well as the order, so
+  // what it describes is exactly what was dragged. Unlisted blocks still stay
+  // put, so a stale plan cannot empty a leg.
+
+  function applyOrder(plan, tourId, S){
+    const t=((plan&&plan.tours)||[]).find(x=>String(x.id)===String(tourId));
+    if(!t) return;
+
+    // ── THE PLAN NOW SAYS WHICH LEG, NOT JUST WHICH ORDER (1 Oct 2026) ──────
+    // Ritchie: "i have saved the order of the tour.... so why is the map editor
+    // not following this and why is the iguide guest app not following this".
+    // Because the old plan was a flat list of titles and the old code only
+    // sorted WITHIN each leg — so a block dragged from Þingvellir into the
+    // drive leg could not be expressed at all, and measured against the live
+    // scripts the saved order wanted to move exactly ZERO blocks. It was
+    // obeying a plan that could not describe what he had done.
+    //
+    // `places` is [{title, sec, si}] — each block and the leg it belongs to.
+    // When it is present it is authoritative: blocks are moved to the leg the
+    // plan names and ordered inside it. When it is absent (an older save) we
+    // fall back to the within-leg reorder below, unchanged.
+    const places=(t&&t.places)||null;
+    if(places && places.length){
+      const legOf=new Map(), ordOf=new Map();
+      places.forEach((p,i)=>{
+        const k=String(p.title||"").trim(); if(!k) return;
+        legOf.set(k, typeof p.si==="number" ? p.si : null);
+        ordOf.set(k, i);
+      });
+      // every block currently in the script, with where the plan wants it
+      const all=[];
+      S.sections.forEach((sec,si)=>(sec.blocks||[]).forEach((b,bi)=>{
+        const k=String(b.title||"").trim();
+        all.push({b, si, bi, want: legOf.has(k) ? legOf.get(k) : null,
+                     ord: ordOf.has(k) ? ordOf.get(k) : null});
+      }));
+      // A BLOCK THE PLAN HAS NEVER HEARD OF STAYS PUT. The plan reorders; it
+      // does not whitelist. Anything written since the last save keeps its leg
+      // and its slot, which is what stopped a stale plan emptying a leg before.
+      const out=S.sections.map(()=>[]);
+      all.forEach(x=>{
+        const si = (x.want!=null && S.sections[x.want]) ? x.want : x.si;
+        out[si].push(x);
+      });
+      let movedLegs=0, movedBlocks=0;
+      out.forEach((list,si)=>{
+        list.sort((a,b)=>{
+          if(a.ord!=null && b.ord!=null) return a.ord-b.ord;
+          if(a.ord!=null) return -1;          // planned blocks lead
+          if(b.ord!=null) return 1;
+          return (a.si-b.si)||(a.bi-b.bi);    // unplanned keep their own order
+        });
+        const was=S.sections[si].blocks||[];
+        const now=list.map(x=>x.b);
+        if(now.length!==was.length || now.some((b,i)=>b!==was[i])) movedLegs++;
+        now.forEach((b,i)=>{ if(!was[i] || was[i]!==b) movedBlocks++; });
+        S.sections[si].blocks=now;
+      });
+      if(movedLegs) console.log("[plan] "+tourId+": applied the saved running order — "
+        +movedBlocks+" block slot(s) across "+movedLegs+" leg(s)");
+      return;
+    }
+
+    // ── older saves: titles only, reorder within each leg ───────────────────
+    const want=(t&&t.blocks)||[];
+    if(!want.length) return;
+    const rank=new Map();
+    want.forEach((title,i)=>rank.set(String(title).trim(), i));
+    let moved=0;
+    S.sections.forEach(sec=>{
+      const bl=sec.blocks||[];
+      const dec=bl.map((b,i)=>({
+        b, i,
+        r: rank.has(String(b.title||"").trim()) ? rank.get(String(b.title||"").trim()) : null
+      }));
+      // ALL OR NOTHING PER LEG — see the 26 Sep Brúará incident. If even one
+      // block in this leg is missing from the plan, the SCRIPT wins and the leg
+      // is left exactly as written. (With `places` present this path is not
+      // used at all; a new-format save describes every block it knows of and
+      // leaves the rest where the script has them.)
+      if(dec.some(d=>d.r===null)) return;
+      const ranked=dec.filter(d=>d.r!==null).sort((a,b)=>a.r-b.r);
+      let k=0;
+      const out=dec.map(d=>d.r===null ? d.b : ranked[k++].b);
+      if(out.some((b,i)=>b!==bl[i])) moved++;
+      sec.blocks=out;
+    });
+    if(moved) console.log("[plan] reordered "+moved+" leg(s) on "+tourId);
+  }
+
+  // ── TICKING A BLOCK **ON** (28 Sep 2026) ────────────────────────────────
+  // Unticking took a block off the tour. Ticking one on did nothing at all:
+  // the editor recorded it, and no app read it. A button that looks like it
+  // works and doesn't is the bug that has cost Ritchie the most time on this
+  // project, so here is the other half.
+  //
+  // The editor writes:  added: [ {tour, block, from} ]
+  // `from` names a tour whose script ALREADY HAS that block, because the
+  // editor never invents content and neither does this.
+  //
+  // WHERE IT GOES. A block has no natural home on a tour whose script never
+  // had it, so it is placed by the one thing both tours agree on: how far
+  // along the road it sits. The source tour's cue gives a progress; the block
+  // slots into the leg of THIS tour whose blocks bracket that progress, in
+  // progress order among them. If there is no cue to go on it goes at the end
+  // of the last drive leg, where it can do no harm.
+  //
+  // NO SIGHTLINE, EVER. The pin and Location were solved against a DIFFERENT
+  // route. A pin from 5.0 is a point on the south coast; drawn on the Golden
+  // Circle it is a line to nowhere. The block plays with its words and no
+  // line until the solver has run for this tour. A missing line is honest.
+  async function applyAdded(plan, tourId, S){
+    const add=((plan&&plan.added)||[]).filter(a=>String(a.tour)===String(tourId));
+    if(!add.length) return;
+    const have=new Set();
+    S.sections.forEach(sec=>(sec.blocks||[]).forEach(b=>have.add(String(b.title||"").trim())));
+    let put=0;
+    for(const a of add){
+      const title=String(a.block||"").trim();
+      if(!title || have.has(title)) continue;      // already there: nothing to do
+      const from=String(a.from||"").trim();
+      if(!from) continue;                          // no source named: cannot invent it
+      let src=null, cue=null;
+      try{
+        const [sr,cr]=await Promise.all([
+          fetch("/app/script-"+from+".js",{cache:"no-store"}),
+          fetch("/app/cues-"+from+".js",{cache:"no-store"}).catch(()=>null)
+        ]);
+        if(!sr||!sr.ok) continue;
+        const box={}; new Function("window", await sr.text())(box);
+        const SS=box.__SCRIPT__; if(!SS||!SS.sections) continue;
+        SS.sections.forEach(sec=>(sec.blocks||[]).forEach(b=>{
+          if(String(b.title||"").trim()===title) src=b;
+        }));
+        if(!src) continue;
+        if(cr&&cr.ok){
+          const cbox={}; new Function("window", await cr.text())(cbox);
+          const CC=cbox.__CUES__||[];
+          cue=(Array.isArray(CC)?CC:(CC.cues||[])).find(c=>c.id===src.id)||null;
+        }
+      }catch(e){ continue; }
+
+      /* ═══ PLACE IT BY GEOGRAPHY, NOT BY PERCENTAGE ═══════════════════════
+         30 Sep 2026, Ritchie: "this block keeps randomly appearing even though
+         it's put elsewhere."
+
+         It was taking the source tour's PROGRESS — a percentage — and asking
+         which leg of THIS tour straddles that same number. 🌊 Ölfusá Intro sits
+         at 21.44% of 4.0, which is beside the Ölfusá because 4.0 runs the loop
+         anticlockwise. 21.44% of 1.0 is up beyond Þingvellir. The block landed
+         in the Gullfoss leg carrying a bus pin from a road 1.0 never drives.
+
+         A percentage is meaningless across two different routes. A COORDINATE
+         is not. So: take the block's own Location, find where THIS route passes
+         closest to it, and put the block there — with a bus pin solved for this
+         road. The Location itself is a real place and travels unchanged; only
+         the pin was ever tour-specific.                                       */
+      const block=Object.assign({},src);
+      const tgt=(cue&&cue.target)||null;
+      const RT=window.__ROUTE__&&window.__ROUTE__.geometry;
+      let prog=null, newPin=null, nearKm=null;
+
+      if(tgt&&RT&&RT.length){
+        const rad=Math.PI/180;
+        const dist=(a,b)=>{const dLat=(b.lat-a.lat)*rad,dLon=(b.lon-a.lon)*rad;
+          const q=Math.sin(dLat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLon/2)**2;
+          return 6371*2*Math.asin(Math.sqrt(q));};
+        let cum=[0],tot=0;
+        for(let i=1;i<RT.length;i++){tot+=dist({lat:RT[i-1][0],lon:RT[i-1][1]},{lat:RT[i][0],lon:RT[i][1]});cum.push(tot);}
+        let best=null;
+        for(let i=0;i<RT.length;i++){
+          const d=dist({lat:RT[i][0],lon:RT[i][1]},tgt);
+          if(!best||d<best.d) best={d,i};
+        }
+        // Closest approach is where you can actually see it. Back off a little
+        // so it fires BEFORE, which is the rule everywhere else in this system.
+        const LEAD=2.0;                       // km of road to give the guest
+        let j=best.i;
+        while(j>0 && cum[best.i]-cum[j]<LEAD) j--;
+        prog=cum[j]/tot*100;
+        newPin={lat:RT[j][0],lon:RT[j][1]};
+        nearKm=best.d;
+      }
+
+      /* A tour that never goes near the thing cannot show it. Say so loudly and
+         drop the sightline rather than drawing a line across the country. */
+      const TOO_FAR=25;
+      if(nearKm!=null && nearKm>TOO_FAR){
+        console.warn("[plan] \""+title+"\" added to "+tourId+" but this route never gets"+
+          " closer than "+nearKm.toFixed(1)+" km to it — placed at the end, no sightline.");
+        prog=null; newPin=null;
+      }
+
+      const drives=S.sections.filter(sec=>sec.kind==="drive");
+      let target=drives[drives.length-1]||S.sections[S.sections.length-1];
+      let at=target?(target.blocks||[]).length:0;
+      if(prog!=null && window.__CUES__){
+        const C=window.__CUES__;
+        const mine={}; (Array.isArray(C)?C:(C.cues||[])).forEach(c=>{mine[c.id]=c;});
+        /* IGNORE THE BLOCK BEING ADDED WHEN WORKING OUT WHERE IT GOES.
+           window.__SCRIPT__ and window.__CUES__ survive between openTour calls
+           in the same page. On the second open, the block added by the FIRST
+           pass was already sitting in leg 1 carrying the cue this code had just
+           pushed for it — so leg 1's progress range now stretched to 75.98%,
+           the straddle test matched leg 1, and it was filed at the top of the
+           tour. It looked random because it depended on how many times you had
+           opened the tour. */
+        /* ONE OUT-OF-ORDER PIN MUST NOT MISFILE EVERYTHING ELSE.
+           This used to pick the leg whose progress values STRADDLE prog. One
+           block dragged to 96% left leg 1 spanning 0.4%–96%, so every added
+           block "straddled" leg 1 and was filed at the top of the tour. A
+           min/max range is only as trustworthy as its worst outlier.
+
+           Nearest NEIGHBOUR instead: find the timed block closest to prog
+           anywhere in the tour and go in beside it. One bad pin can then only
+           ever affect itself.                                               */
+        let bestB=null;
+        S.sections.forEach((sec,si)=>{
+          (sec.blocks||[]).forEach((b,bi)=>{
+            if(b.id===src.id) return;
+            const c=mine[b.id];
+            if(!c||typeof c.progress!=="number") return;
+            const d=Math.abs(c.progress-prog);
+            if(!bestB||d<bestB.d) bestB={d,si,bi,p:c.progress};
+          });
+        });
+        if(bestB){
+          target=S.sections[bestB.si];
+          at=bestB.p<=prog ? bestB.bi+1 : bestB.bi;
+        }
+        /* Give it a cue of its own on THIS tour, so it gets a bus pin on this
+           road and a sightline to the real place. Without this it plays with no
+           line at all, which is safe but a waste of a good Location. */
+        if(newPin){
+          const C2=Array.isArray(window.__CUES__)?window.__CUES__:(window.__CUES__.cues||[]);
+          const ix=C2.findIndex(c=>c.id===src.id);
+          const fresh={id:src.id, progress:+prog.toFixed(4), pin:newPin,
+                       target:tgt, secs:(cue&&cue.secs)||30};
+          if(ix>=0) C2[ix]=fresh; else C2.push(fresh);   // replace, never pile up
+        }
+      }
+      if(!target) continue;
+      target.blocks=target.blocks||[];
+      target.blocks.splice(at,0,block);
+      have.add(title); put++;
+      console.log("[plan] added \""+title+"\" from "+from+" into \""+target.title+"\""+
+        (prog!=null?" at "+prog.toFixed(2)+"% (this route passes "+nearKm.toFixed(2)+" km from it)"
+                   :" at the end — no pin solved for this route"));
+    }
+    if(put) console.log("[plan] added "+put+" block(s) to "+tourId);
+  }
+
+  let plan=null;
+  try{
+    const r=await fetch("/app/plan.json",{cache:"no-store"});
+    if(!r.ok) return;
+    plan=await r.json();
+  }catch(e){ return; }
+  // A REMOVAL LIST, NOT A WHITELIST (25 Sep 2026). The plan used to hold every
+  // block that should be on a tour, so anything written AFTER the plan was
+  // saved was missing from the list and got stripped — three new blocks split
+  // out of Mosfellsdalur vanished from the app the moment they were created.
+  // A plan can only ever take something OFF. Anything it has never heard of
+  // plays, which is the only safe default when the scripts move faster than
+  // the plan does.
+  const drop=new Set(((plan&&plan.removed)||[])
+    .filter(r=>String(r.tour)===String(tourId))
+    .map(r=>String(r.block||"").trim()));
+  const S=window.__SCRIPT__; if(!S||!S.sections) return;
+  /* ADD FIRST, ORDER SECOND (1 Oct 2026). It was the other way round, so a
+     block ticked on from another tour was dropped in by geometry AFTER the
+     saved order had been applied — i.e. wherever the nearest pin happened to
+     be, and nowhere near where Ritchie had dragged it. Guide Mode appends and
+     re-orders, so the two apps disagreed about one block in exactly the way
+     this whole layer exists to prevent. Insert it, then let `places` have the
+     final word; the geometry is only the fallback slot for a block the plan
+     has never heard of. */
+  await applyAdded(plan, tourId, S);
+  applyOrder(plan, tourId, S);
+  if(!drop.size) return;
+  let cut=0;
+  S.sections.forEach(sec=>{
+    sec.blocks=(sec.blocks||[]).filter(b=>{
+      const gone=drop.has(String(b.title||"").trim());
+      if(gone) cut++;
+      return !gone;
+    });
+  });
+  // A section emptied by the plan is not a leg any more.
+  S.sections=S.sections.filter(sec=>(sec.blocks||[]).length);
+  if(cut) console.log("[plan] removed "+cut+" block(s) from "+tourId);
+}
+
+/* ═══ PIN OVERRIDES ═══════════════════════════════════════════════════════════
+   30 Sep 2026. Ritchie drags a bus pin or a Location in Guide Mode's pin editor,
+   taps Save, and it lands in KV. This is the other half: the guest app reads it
+   at load and lays it over whatever cues-*.js shipped.
+
+   AN OVERRIDE LAYER, NOT A REPLACEMENT — deliberately. A block that has never
+   been dragged keeps exactly the coordinates in the file, so the very worst this
+   can do is nothing at all. It is also never fatal: if the fetch fails the tour
+   plays on the shipped pins rather than not playing.                          */
+async function applyPins(tourId){
+  let all=null;
+  try{
+    const r=await fetch("/app/pins.json",{cache:"no-store"});
+    if(r.ok) all=await r.json();
+  }catch(e){ return; }
+  const mine=all&&all[tourId];
+  if(!mine||!window.__CUES__) return;
+  /* ── THE ORDER FOLLOWS THE PIN ──────────────────────────────────────────
+     1 Oct 2026. Drag a bus pin in the back office and the running order can
+     now follow it: `_order` is the block ids in the sequence the pins put them
+     in. Without this the app plays the script's order while the pin says
+     somewhere else — two sources of truth for "when", which is exactly the
+     contradiction Ritchie was being warned about instead of helped with.
+     Blocks the order does not mention keep their place. */
+  if(Array.isArray(mine._order) && mine._order.length){
+    const rank={}; mine._order.forEach((id,i)=>rank[id]=i);
+    const S=window.__SCRIPT__;
+    if(S&&S.sections) S.sections.forEach(sec=>{
+      if(!(sec.blocks||[]).some(b=>rank[b.id]!=null)) return;
+      sec.blocks.sort((a,b)=>{
+        const ra=rank[a.id], rb=rank[b.id];
+        if(ra==null&&rb==null) return 0;
+        if(ra==null) return 1;
+        if(rb==null) return -1;
+        return ra-rb;
+      });
+    });
+    console.log("[pins] running order taken from the pins ("+mine._order.length+" blocks)");
+  }
+  const C=Array.isArray(window.__CUES__)?window.__CUES__:(window.__CUES__.cues||[]);
+  let n=0;
+  C.forEach(c=>{
+    const o=mine[c.id];
+    if(!o||c.id==="_order") return;
+    if(typeof o.progress==="number") c.progress=o.progress;
+    if(o.pin) c.pin={lat:o.pin.lat,lon:o.pin.lon};
+    // the Location keeps its NAME — only the coordinates move, so the label on
+    // the map and the words in the block stay in step.
+    if(o.target) c.target=Object.assign({},c.target||{},{lat:o.target.lat,lon:o.target.lon});
+    n++;
+  });
+  if(n) console.log("[pins] "+n+" override(s) applied to "+tourId+" (saved "+(all.savedAt||"?")+")");
+}
+
+/* ═══ WORDING OVERRIDES ═══════════════════════════════════════════════════════
+   1 Oct 2026. Ritchie edits a block's words in the back office; this lays them
+   over the shipped script at load. Field by field, so an override of `cue`
+   leaves `hook`, `bullets` and the rest exactly as the script has them — and a
+   block nobody has edited is untouched. Never fatal: if the fetch fails the
+   tour plays on the words that shipped.                                      */
+async function applyText(tourId){
+  let all=null;
+  try{
+    const r=await fetch("/app/text.json",{cache:"no-store"});
+    if(r.ok) all=await r.json();
+  }catch(e){ return; }
+  const mine=all&&all[tourId];
+  const S=window.__SCRIPT__;
+  if(!mine||!S||!S.sections) return;
+  let n=0;
+  S.sections.forEach(sec=>(sec.blocks||[]).forEach(b=>{
+    const o=mine[b.id];
+    if(!o) return;
+    Object.keys(o).forEach(k=>{
+      if(k==="id") return;                       // identity is never editable
+      if(o[k]===null||o[k]===undefined) return;
+      b[k]=o[k];
+    });
+    n++;
+  }));
+  if(n) console.log("[text] "+n+" block(s) re-worded on "+tourId+" (saved "+(all.savedAt||"?")+")");
+}
+
 async function openTour(t){
   PICK.innerHTML='<h1>Loading '+t.name+'…</h1>';
   try{
     await loadScript("route-"+t.id+".js");
     await loadScript("script-"+t.id+".js");
     await loadScript("cues-"+t.id+".js");
+    await applyPins(t.id);
+    await applyText(t.id);
+    await applyPlan(t.id);
   }catch(err){
     PICK.innerHTML='<h1>'+t.name+' would not load</h1><p style="color:#ffb3b3">'+err.message+'</p>';
     return;
@@ -641,7 +1194,18 @@ function showWelcome(){
   const W=(t&&t.welcome)||window.__WELCOME__;
   document.getElementById("welcome").innerHTML=
     '<div class="step">'+W.step+'</div><h1>'+W.title+'</h1>'+
-    '<p class="lead">'+W.lead+'</p>'+ W.items.map(block).join("");
+    /* W.lead, NOT W.buffer — and this printed the word "undefined" on the
+       welcome screen, in all twenty-one languages, until 28 Sep 2026.
+       The data key has always been `lead`: briefing.js and every i18n/*.js
+       carry {step, title, lead, items}. When "lead" was retired from the
+       vocabulary (it means nothing on a bus; Buffer is the talking distance)
+       the rename was applied to this template and to the CSS class, but NOT to
+       the twenty-one files that hold the actual words. The template then asked
+       for a key nobody writes.
+       Read `lead` first because that is what the data says, accept `buffer` so
+       it keeps working if the files are ever renamed to match, and fall back to
+       empty rather than printing "undefined" at a guest. */
+    '<p class="buffer">'+(W.lead||W.buffer||"")+'</p>'+ W.items.map(block).join("");
 }
 function showSafety(){
   const t=T();
@@ -662,6 +1226,48 @@ function showBriefingUnused(done){
   go.id="go"; go.textContent="Got it — start the tour";
   go.onclick=()=>{ go.remove(); el.remove(); done(); };
   document.body.appendChild(go);
+}
+/* ═══ TODAY'S TOUR, STRAIGHT OFF THE SOKONI BRIEF ═══════════════════════════
+   6 Oct 2026, Ritchie: "when they scan the QR code they read the safety stuff
+   and then only the tour for the day is able to be selected."
+
+   The QR on the bus is one static sticker — it cannot know what Monday is. But
+   the daily brief does, and /api/today already turns the brief's tour NAME into
+   a route id. So the sticker stays dumb and the app asks on the way in.
+
+   RULES OF THE ROAD HERE:
+   • It never blocks the boot. The fetch is fire-and-forget; if it is slow, or
+     the bus has no signal in the Mosfellsdalur dead spot, the picker renders
+     exactly as it always did and the answer slots in when it arrives.
+   • The answer is cached with its DATE. Tomorrow's app will not serve today's
+     tour out of a stale cache — the date has to match, or the cache is ignored.
+   • `current:false` means the brief has no tour for today and the API is
+     showing the last one it saw. That is a stale answer dressed as a fresh one,
+     so it does not lock anything: full picker, as before. Better a guest picks
+     from five than forty people get confidently shown the wrong day.
+   • Locked is not trapped. There is always a way to the full list, because the
+     day Sokoni is wrong is the day someone needs it most.                   */
+let TODAY = null;
+function todayKey(){ const d=new Date(); return d.getFullYear()+"-"+
+  String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function tourById(id){ return TOURS.find(t=>String(t.id)===String(id) && t.ready!==false) || null; }
+function loadToday(){
+  // the cache first, so a bus with no bars still knows what today is
+  try{
+    const c=JSON.parse(localStorage.getItem("gcd-today")||"null");
+    if(c && c.date===todayKey() && c.current && tourById(c.routeId)) TODAY=c;
+  }catch(e){}
+  fetch("/api/today?t="+Date.now(),{cache:"no-store"})
+    .then(r=>r.ok?r.json():null)
+    .then(j=>{
+      if(!j || !j.current || !j.routeId || !tourById(j.routeId)) return;
+      if(j.date && j.date!==todayKey()) return;          // the API is behind; ignore it
+      TODAY=j;
+      try{ localStorage.setItem("gcd-today",JSON.stringify(j)); }catch(e){}
+      // if the guest is still on the picker, redraw it now that we know
+      const pl=document.getElementById("picklist");
+      if(pl && document.getElementById("pick") && !document.getElementById("groupback")) showGroups();
+    }).catch(()=>{});
 }
 function showPicker(){ showGroups(); }
 function groupsOf(){
@@ -694,6 +1300,30 @@ function showGroups(){
       list.parentNode.insertBefore(a,list);
     }
   }catch(e){}
+  /* ONE TOUR, THE RIGHT ONE. When the brief knows what today is, the guest
+     gets today and nothing else to get wrong — no scrolling five regions
+     looking for the name on the side of the bus. */
+  const todayT = TODAY && tourById(TODAY.routeId);
+  if(todayT && !window.__SHOWALL__){
+    const d=document.createElement("button");
+    d.id="todaycard";
+    d.innerHTML='<span class="tdlbl">TODAY · '+esc(TODAY.date||todayKey())+'</span>'+
+                '<b>'+esc(todayT.name)+'</b>'+
+                '<span class="tdsub">'+esc(todayT.sub||"")+'</span>';
+    d.onclick=()=>openTour(todayT);
+    list.appendChild(d);
+    /* THE ESCAPE HATCH LIVES IN ONE PLACE ON PURPOSE. Ritchie is going to
+       monetise the other tours later, and when he does, this single handler is
+       the whole change: today's tour stays free because the guest paid for the
+       seat, and everything behind this button goes behind whatever gate he
+       picks. Nothing else in the picker needs to know. */
+    const other=document.createElement("button");
+    other.id="notdoday";
+    other.textContent=(T()&&T().ui&&T().ui.othertour)||"On a different tour? See all tours";
+    other.onclick=()=>{ window.__SHOWALL__=true; showGroups(); };   // ← future paywall goes here
+    list.appendChild(other);
+    return;
+  }
   groupsOf().forEach(g=>{
     const ts=TOURS.filter(t=>(t.group||t.name)===g);
     const b=document.createElement("button");
@@ -760,6 +1390,7 @@ applyDir();
 showLangs();
 showWelcome();
 showSafety();
+loadToday();          // non-blocking; redraws the picker if it learns something
 showPicker();
 
 // ---- the app -----------------------------------------------------------
@@ -772,7 +1403,7 @@ const COL = {drive:"#5ec8f2", stop:"#c8a2f2"};
 // Leaflet's fade never flips tiles from opacity 0 to 1 — every tile downloads correctly
 // (naturalWidth 256) and then paints invisibly, so you get a blank map and no error anywhere.
 // Turning the fade off makes tiles opaque the moment they arrive.
-const map = L.map("map",{fadeAnimation:false,zoomControl:false}).setView([64.15,-20.9],8);
+const map = L.map("map",{fadeAnimation:false,zoomControl:false,zoomSnap:0.5}).setView([64.15,-20.9],8);
 
 // Esri has real imagery to z18 over the whole route. z19 is only Reykjavik —
 // everywhere else it serves a flat grey "no data" tile, so 18 is the honest cap.
@@ -885,14 +1516,70 @@ const PROG = (()=>{
     const c=CUE[id];
     return (c && typeof c.progress==="number") ? c.progress : null;
   });
-  // no anchor can sit behind the one before it
-  let high=0;
-  for(let i=0;i<val.length;i++){
-    if(val[i]===null) continue;
-    if(val[i]<high) val[i]=high; else high=val[i];
-  }
+  /* ═══ ONE BAD ANCHOR MUST NOT DRAG THE WHOLE DAY ═══════════════════════
+     1 Oct 2026, and it cost Ritchie a busload of complaints: "the route was
+     wrong and the bus was pointing the wrong way… it's showing we are coming
+     from the south going anticlockwise, which is incorrect, we are coming from
+     Þingvellir."
+
+     This used to RAISE every later anchor to the highest one seen so far.
+     Reasonable-looking, and a landmine. 🌊 Ölfusá Intro was moved into the
+     Þingvellir → Haukadalur leg, but its pin is solved against the Ölfusá — 77%
+     of the way round the loop. The clamp then shoved Brúará, the Sturlung Age,
+     Haukadalur, Geysir, Langjökull, Hvítá and Gullfoss all up to 77% as well,
+     so at Gullfoss the travelled line painted the southern corridor and the
+     bus faced home. One block out of place rewrote the entire afternoon.
+
+     A clamp trusts whichever anchor shouts loudest. Instead: keep the LONGEST
+     run of anchors that are already in order, and treat every anchor that
+     contradicts that run as untrusted — it becomes null and gets interpolated
+     between its neighbours below, exactly like a story block. The majority of
+     the road wins, and one misplaced pin can now only ever lose itself. */
+  (function keepTheAgreeingOnes(){
+    const idx=[]; for(let i=0;i<val.length;i++) if(val[i]!==null) idx.push(i);
+    if(idx.length<2) return;
+    // longest non-decreasing subsequence over the anchor values
+    const best=new Array(idx.length).fill(1), prev=new Array(idx.length).fill(-1);
+    let top=0;
+    for(let i=0;i<idx.length;i++){
+      for(let j=0;j<i;j++){
+        if(val[idx[j]]<=val[idx[i]] && best[j]+1>best[i]){ best[i]=best[j]+1; prev[i]=j; }
+      }
+      if(best[i]>best[top]) top=i;
+    }
+    const keep=new Set();
+    for(let k=top;k>=0;k=prev[k]){ keep.add(idx[k]); if(prev[k]<0) break; }
+    /* KEEP THE PIN UNLESS IT IS ACTUALLY LOST. Most out-of-sequence anchors are
+       out by a hair — Mosfellsbær by 0.8%, Kerið by 0.8%, Friðheimar by 1.1%.
+       Stripping those would cost real sightlines to fix a problem they never
+       caused. Only a pin that is MILES from where the running order puts it can
+       park the bus on the wrong side of the country, so only that one loses its
+       pin and its line. 8% of the loop is ~19 km: far enough that the guest
+       would be looking at the wrong horizon, near enough to keep everything
+       that is merely untidy. */
+    const FAR = 8;                       // % of the loop
+    let dropped=0, names=[];
+    idx.forEach(i=>{ if(keep.has(i)) return;
+      const mine=val[i];
+      let a=i-1; while(a>=0 && !keep.has(a)) a--;
+      let b=i+1; while(b<val.length && !keep.has(b)) b++;
+      const lo = a>=0 ? val[a] : 0, hi = b<val.length ? val[b] : 100;
+      const wants = lo + (hi-lo)/2;
+      val[i]=null; dropped++;
+      if(Math.abs(mine-wants) > FAR){
+        const c=CUE[ids[i]];
+        if(c){ names.push(ids[i]+" (pin "+mine.toFixed(1)+"%, order wants ~"+wants.toFixed(1)+"%)");
+               c.pin=null; c.target=null; c.targets=null; }
+      }
+    });
+    if(dropped) console.warn("[prog] "+dropped+" block(s) have a pin that disagrees with "
+      +"where they sit in the running order — interpolating them instead of dragging the "
+      +"rest of the tour forward."+(names.length
+        ? " Pin and sightline dropped (too far to be real): "+names.join("; ")
+        : " All pins kept — none was far enough out to mislead."));
+  })();
   if(val[0]===null) val[0]=0;
-  if(val[val.length-1]===null) val[val.length-1]=high;
+  if(val[val.length-1]===null){ let h=0; val.forEach(v=>{ if(v!==null&&v>h) h=v; }); val[val.length-1]=h; }
   // fill the gaps evenly
   for(let i=0;i<val.length;i++){
     if(val[i]!==null) continue;
@@ -931,16 +1618,23 @@ function md(s){ return esc(s).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/\
 
 // One marker: where you are now.
 // The story dot: smaller, gold, breathing - and no longer dressed like the GPS dot.
+// Drawn, not an emoji: 🚌 renders as a different bus on every phone and goes
+// flat grey on some Androids. This is one bus everywhere.
+const BUSGLYPH =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="#d4a94a" stroke-width="1.7" '
+  + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  + '<path d="M4 7.5a2.5 2.5 0 0 1 2.5-2.5h11A2.5 2.5 0 0 1 20 7.5v8.5H4z"/>'
+  + '<path d="M4 10.5h16"/><path d="M12 5v5.5"/>'
+  + '<path d="M6.5 16v1.5"/><path d="M17.5 16v1.5"/>'
+  + '<circle cx="7.5" cy="18.3" r="1.3"/><circle cx="16.5" cy="18.3" r="1.3"/></svg>';
 const HERE = L.marker([0,0],{interactive:false,zIndexOffset:900,pane:"markerPane",
-  icon:L.divIcon({className:"",iconSize:[12,12],iconAnchor:[6,6],html:'<div class="heredot"></div>'})});
-// Direction chevron riding just ahead of the here-dot, rotated to the bearing
-// of travel. On an out-and-back road the travelled line runs BOTH sides of the
-// dot by the homebound leg, so the line alone cannot say which way the bus is
-// pointing — the Höfðabrekka lesson, 10 Sep.
-const HEREDIR = L.marker([0,0],{interactive:false,zIndexOffset:899,pane:"markerPane",
-  icon:L.divIcon({className:"",iconSize:[0,0]})});
-function dirIcon(ang){return L.divIcon({className:"",iconSize:[52,52],iconAnchor:[26,26],
-  html:`<div style="width:52px;height:52px;transform:rotate(${ang}deg)"><div class="hereptr"></div></div>`});}
+  icon:L.divIcon({className:"",iconSize:[26,26],iconAnchor:[13,13],
+    html:'<div class="heredot">'+BUSGLYPH+'</div>'})});
+// Heading still matters — on an out-and-back road the travelled line runs BOTH
+// sides of the bus by the homebound leg, so the line alone cannot say which way
+// we are pointing (the Höfðabrekka lesson, 10 Sep). It is now a notch on the
+// badge's own rim, set by pointHere(), not a second marker.
+
 function travelDirAt(pct){
   if(pct==null) return null;
   const want=TOTAL*Math.max(0,Math.min(100,pct))/100;
@@ -950,16 +1644,71 @@ function travelDirAt(pct){
   return j>i?brg(GEO[i],GEO[j]):brg(GEO[Math.max(0,i-4)],GEO[i]);
 }
 function pointHere(pt,pct){
+  // ONE marker, and it is the bus. The separate gold chevron is gone (1 Oct):
+  // once the dot became a bus badge the arrow was just the old pin hanging on
+  // beside it. Heading now lives INSIDE the badge, as a rotating rim notch.
   HERE.setLatLng(pt).addTo(map);
   const a=travelDirAt(pct);
-  if(a==null){ HEREDIR.remove(); return; }
-  HEREDIR.setLatLng(pt).setIcon(dirIcon(a)).addTo(map);
+  const el=HERE.getElement&&HERE.getElement();
+  const d=el&&el.querySelector(".heredot");
+  if(d) d.style.setProperty("--hdg",(a==null?0:a)+"deg"), d.classList.toggle("nohdg",a==null);
 }
 // Faint sightline from the bus to whatever the cue says to look at.
-const SIGHTC = L.polyline([],{color:"#101418",weight:5.5,opacity:.55,dashArray:"4,6",interactive:false});
-const SIGHT = L.polyline([],{color:"#d4a94a",weight:2.8,opacity:.95,dashArray:"4,6",interactive:false});
-const SIGHTDOTC = L.circleMarker([0,0],{radius:5,color:"#101418",weight:4,fill:false,opacity:.6,interactive:false});
-const SIGHTDOT = L.circleMarker([0,0],{radius:4,color:"#d4a94a",weight:2,fill:false,opacity:.95,interactive:false});
+// The line PULSES, and it pulses in one direction: away from the bus and
+// out towards the thing. A static dashed line just sits there; a travelling
+// one says "that way, follow it". The dashes march from the pin to the
+// target because setLatLngs below always puts the pin first.
+// ONE LINE. Not a line plus a casing plus a swell on top — 1 Oct, Ritchie:
+// "just the slow pulsating one ending in the arrow". The pulse is painted INTO
+// the stroke with an SVG gradient whose stops slide from the bus to the target,
+// so there is a single dashed path on the map and the brightness travels along
+// it. A dark drop-shadow in CSS does the job the old casing line did.
+const SIGHT = L.polyline([],{weight:3.2,opacity:1,dashArray:"5,7",interactive:false,
+  className:"sight-pulse",lineCap:"round"});
+// The gradient lives in the overlay SVG and is aimed along the line on every
+// draw, so "along the gradient" always means "from the bus towards the thing".
+function sightGradient(){
+  const svg = document.querySelector(".leaflet-overlay-pane svg");
+  if(!svg) return null;
+  let g = svg.querySelector("#sgrad");
+  if(g) return g;
+  const NS = "http://www.w3.org/2000/svg";
+  let defs = svg.querySelector("defs");
+  if(!defs){ defs = document.createElementNS(NS,"defs"); svg.insertBefore(defs, svg.firstChild); }
+  g = document.createElementNS(NS,"linearGradient");
+  g.setAttribute("id","sgrad");
+  g.setAttribute("gradientUnits","userSpaceOnUse");
+  // dim -> bright -> dim, the three offsets sliding together from behind the
+  // start to past the end. SVG clamps offsets to 0..1, which is exactly the
+  // "pulse arrives and dies at the arrow" behaviour we want.
+  const stops = [["#8a7334", "-0.34;1.00"], ["#ffeec0", "-0.17;1.17"], ["#8a7334", "0.00;1.34"]];
+  for(const [col, vals] of stops){
+    const st = document.createElementNS(NS,"stop");
+    st.setAttribute("stop-color", col);
+    const an = document.createElementNS(NS,"animate");
+    an.setAttribute("attributeName","offset");
+    an.setAttribute("values", vals);
+    an.setAttribute("dur","3.6s");
+    an.setAttribute("repeatCount","indefinite");
+    an.setAttribute("calcMode","linear");
+    st.appendChild(an); g.appendChild(st);
+  }
+  defs.appendChild(g);
+  return g;
+}
+// Point the gradient down the line, in the overlay's own pixel space.
+function aimSight(o, p){
+  const g = sightGradient(); if(!g) return;
+  const a = map.latLngToLayerPoint(L.latLng(o[0],o[1]));
+  const b = map.latLngToLayerPoint(L.latLng(p[0],p[1]));
+  g.setAttribute("x1",a.x); g.setAttribute("y1",a.y);
+  g.setAttribute("x2",b.x); g.setAttribute("y2",b.y);
+  const el = SIGHT.getElement && SIGHT.getElement();
+  if(el) el.setAttribute("stroke","url(#sgrad)");
+}
+// The far end of a sightline gets ONE mark, and it is the arrowhead — it says
+// "that way", which a ring does not. The ring and its dark halo are gone
+// (1 Oct): an arrow landing inside a circle was two endings on one line.
 let SIGHTARROW=null, SIGHTLBL=null;
 // Extra sightlines: a block may name several things at once ("All around —
 // Mosfellsdalur": Egill's farm, the Hrísbrú dig, Laxnes, Gljúfrasteinn).
@@ -973,15 +1722,385 @@ function pointAt(pct){
   for(let i=0;i<GEO.length;i++) if(CUM[i]>=want) return GEO[i];
   return GEO[GEO.length-1];
 }
-function focusBlock(id){
+// ── AIM — WHERE THE THING ACTUALLY IS, RIGHT NOW ─────────────────────────────
+// The one place in this app that answers "can you see it, and out of which
+// window". Everything else asks AIM.
+//
+// _leadpin.py bakes a pin into cues-*.js by deciding where the bus will be and
+// which way it will be facing. That is a fine guess and a terrible promise: run
+// the Golden Circle anti-clockwise and every "on your left" is a lie, and every
+// landmark already passed is being pointed at through the back window. Ritchie's
+// Rule 2 — no sightlines behind the bus, always in front of — cannot be honoured
+// by a file written the night before. It has to be answered on the road.
+//
+// So AIM takes the live fix and works out, for a given landmark: how far, what
+// bearing relative to where the bus is actually pointing, what clock face, and
+// whether it is close enough and far enough forward to be worth looking for.
+// Same constants as the static solver, deliberately — when the bus IS going the
+// way the file was solved for, the two must agree, or one of them is wrong.
+//
+// AIM never guesses. No fix, stale fix, off the road, no usable heading -> it
+// returns null and the app falls back to the baked pin, which is still the right
+// answer for the direction the file was solved for. A blank map is worse than a
+// slightly old one.
+const AIM = (()=>{
+  const AHEAD=100,          // 3 o'clock is 90 deg: side window, not behind you
+        CITY_CAP=1.6,       // in town you can see to the end of the street
+        NEAR_CAP=5.0,       // ordinary countryside
+        FAR_CAP=60.0,       // things that ARE the skyline
+        CITY_R=12.0,        // km from the start where "in town" stops applying
+        MIN_BUFFER=0.25, MAX_BUFFER=6.0,
+        STALE=20000,        // ms before a fix stops counting as "now"
+        OFFROUTE=0.4;       // km off the polyline before we stop pretending
+  // Horizon features. Accents are folded on both sides before matching, so
+  // "Dyrholaey" and "Dýrhólaey" both hit — the static solver learned that one
+  // the hard way.
+  const BIG=/jokull|fjall|fell|heidi|hals|tindur|hnuk|ey(jar|ri)?\b|borg\b|hekla|katla|esja|keilir|blafjoll|hengill|reykjanes|snaefells|myrdals|eyjafjalla|vatnaj|thrihn|ingolfsfjall|vestmannaeyjar|dyrholaey|petursey|drangurinn|lomagn|skjaldbrei|langj|thingvallavatn|vatn\b/;
+  const fold=s=>(s||"").toLowerCase()
+    .replace(/[áàâä]/g,"a").replace(/[éèêë]/g,"e").replace(/[íìîï]/g,"i")
+    .replace(/[óòôö]/g,"o").replace(/[úùûü]/g,"u").replace(/ý/g,"y")
+    .replace(/þ/g,"th").replace(/ð/g,"d").replace(/æ/g,"ae").replace(/ø/g,"o");
+  const R2D=180/Math.PI, D2R=Math.PI/180;
+  const hav=(a,b)=>{const dy=(b[0]-a[0])*111.32,
+    dx=(b[1]-a[1])*111.32*Math.cos((a[0]+b[0])/2*D2R);
+    return Math.sqrt(dx*dx+dy*dy);};
+  const bear=(a,b)=>{const la1=a[0]*D2R,la2=b[0]*D2R,dl=(b[1]-a[1])*D2R;
+    const y=Math.sin(dl)*Math.cos(la2);
+    const x=Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dl);
+    return (Math.atan2(y,x)*R2D+360)%360;};
+  const norm=d=>((d+540)%360)-180;
+  const clock=rel=>{const h=Math.round(((rel+360)%360)/30); return h===0?12:h;};
+  // Straight out the front is "ahead", not "12 o'clock right".
+  const side=rel=>Math.abs(rel)<12?"ahead":Math.abs(rel)>168?"behind":(rel>0?"right":"left");
+
+  // Live speed, smoothed over ~10 s. Below 5 km/h we HOLD the last moving
+  // value: stopped at a red light is not the same as stopped at a stop.
+  const sp=[]; let lastMoving=null;
+  function speedKmh(pos){
+    const t=Date.now();
+    let v=pos.coords.speed;                        // m/s, or null
+    if(v!=null && isFinite(v) && v>=0) v=v*3.6; else v=null;
+    if(v!=null){ sp.push([t,v]); while(sp.length&&t-sp[0][0]>10000) sp.shift(); }
+    const avg = sp.length ? sp.reduce((a,x)=>a+x[1],0)/sp.length : null;
+    if(avg!=null && avg>=5) lastMoving=avg;
+    return (avg!=null && avg>=5) ? avg : (lastMoving!=null?lastMoving:null);
+  }
+  // Heading. GPS heading is rubbish at low speed, so fall back to the bearing
+  // over roughly the last 50 m of our own track. This is the whole ball game:
+  // heading is what makes the answer direction-aware.
+  const trail=[];
+  function heading(pos){
+    const la=pos.coords.latitude, lo=pos.coords.longitude;
+    trail.push([la,lo]); if(trail.length>40) trail.shift();
+    const h=pos.coords.heading;
+    if(h!=null && isFinite(h) && (pos.coords.speed==null||pos.coords.speed>2)) return h;
+    for(let i=trail.length-2;i>=0;i--)
+      if(hav(trail[i],[la,lo])>=0.05) return bear(trail[i],[la,lo]);
+    return null;
+  }
+  /* ═══ WE TRACK THE BUS, WE DO NOT GO LOOKING FOR IT ═════════════════════
+     8 Oct 2026, Ritchie, live on the road: "it's fucking going haywire."
+
+     Every tour drives home on the road it drove out on, and OSRM hands back
+     the SAME coordinates for both legs — 72% of SC.4's homeward geometry is
+     character for character identical to the outbound. This used to take the
+     globally nearest point, which on a real fix 150 m off the drawn line can
+     just as easily be the homeward twin of the road we are on.
+
+     Measured on the live route files with a realistic fix: 5–7% of fixes on
+     the South Coast landed on the wrong leg and reported the bus 777 km along
+     — parked outside the depot at the end of the day. One such fix is enough:
+     the pager sets off for the last block and the one-block-a-fix guard walks
+     it there a block a second, which is exactly what the haywire looked like.
+
+     A bus cannot teleport, so stop pretending it might. Acquire the road once,
+     then only ever look in a window around where we already were: forward as
+     far as the coach could plausibly have got since the last fix, half a km
+     back for jitter and for sitting still. Re-acquire only when the trail goes
+     cold or we are genuinely nowhere near the window's road — and even then,
+     when two bits of road are equally close (which on an out-and-back is
+     ALWAYS), take the one nearest in PROGRESS to where we last were, not the
+     one that happens to come first in the file. */
+  const COLD=60000,        // ms without a fix before the trail is cold
+        LOST=1.0,          // km from the window's road before we start over
+        BACK=0.5,          // km of slack behind us
+        MAX_KMH=140,       // nothing on Route 1 is quicker than this
+        TIE=0.05;          // km — two bits of road this close are "equally near"
+  let cursor=null, cursorT=0;
+  function idxAtKm(km){
+    let lo=0, hi=CUM.length-1;
+    while(lo<hi){ const m=(lo+hi)>>1; if(CUM[m]<km) lo=m+1; else hi=m; }
+    return lo;
+  }
+  function scan(la,lo,a,b){
+    let bd=1e18, bi=a;
+    for(let i=a;i<=b;i++){ const d=hav(GEO[i],[la,lo]); if(d<bd){ bd=d; bi=i; } }
+    return [bi,bd];
+  }
+  function reacquire(la,lo){
+    let bd=1e18;
+    for(let i=0;i<GEO.length;i++){ const d=hav(GEO[i],[la,lo]); if(d<bd) bd=d; }
+    let bi=0, bk=1e18;
+    for(let i=0;i<GEO.length;i++){
+      if(hav(GEO[i],[la,lo])>bd+TIE) continue;
+      const k = cursor==null ? CUM[i] : Math.abs(CUM[i]-CUM[cursor]);
+      if(k<bk){ bk=k; bi=i; }
+    }
+    return [bi,bd];
+  }
+  function nearestIdx(la,lo){
+    const now=Date.now();
+    if(cursor!=null && now-cursorT<=COLD){
+      const plaus=Math.max(3, MAX_KMH*(now-cursorT)/3600000 + 1);
+      for(const reach of [plaus, plaus*5, plaus*20]){
+        const a=idxAtKm(Math.max(0, CUM[cursor]-BACK));
+        const b=idxAtKm(Math.min(CUM[CUM.length-1], CUM[cursor]+reach));
+        const [i,d]=scan(la,lo,a,b);
+        if(d<=LOST){ cursor=i; cursorT=now; return [i,d]; }
+      }
+    }
+    const [i,d]=reacquire(la,lo); cursor=i; cursorT=now; return [i,d];
+  }
+  // GPS off, or a new tour: forget the road and the trail.
+  function reset(){
+    cursor=null; cursorT=0; trail.length=0; sp.length=0; lastMoving=null; FIX=null;
+  }
+  let FIX=null;
+  function feed(pos){
+    const la=pos.coords.latitude, lo=pos.coords.longitude;
+    const hdg=heading(pos), kmh=speedKmh(pos);
+    const [i,off]=nearestIdx(la,lo);
+    FIX={lat:la,lon:lo,hdg:hdg,kmh:kmh,i:i,km:CUM[i],off:off,t:Date.now()};
+    return FIX;
+  }
+  function live(){
+    if(!FIX) return null;
+    if(Date.now()-FIX.t>STALE) return null;        // we are not there any more
+    if(FIX.hdg==null || FIX.off>OFFROUTE) return null;
+    return FIX;
+  }
+  function capFor(name, km){
+    return BIG.test(fold(name)) ? FAR_CAP
+      : (km<CITY_R && TOUR.id!=="RK.1" && TOUR.id!=="RK.2") ? CITY_CAP
+      : NEAR_CAP;
+  }
+  // The live answer for one landmark. null means "we do not know" — use the pin.
+  function aim(t, c){
+    const f=live(); if(!f||!t) return null;
+    const me=[f.lat,f.lon], tk=[t.lat,t.lon];
+    const d=hav(me,tk);
+    const rel=norm(bear(me,tk)-f.hdg);
+    const cap=capFor(t.name, f.km);
+    const secs=(c&&typeof c.secs==="number")?c.secs:null;
+    const buffer=(f.kmh!=null&&secs!=null)
+      ? Math.max(MIN_BUFFER,Math.min(MAX_BUFFER,f.kmh*secs/3600)) : null;
+    const ahead=Math.abs(rel)<=AHEAD, visible=d<=cap;
+    return {from:{lat:f.lat,lon:f.lon}, name:t.name,
+      d:+d.toFixed(2), rel:Math.round(rel), clock:clock(rel), side:side(rel),
+      cap:cap, ahead:ahead, visible:visible, draw:ahead&&visible,
+      secs:secs, buffer:buffer==null?null:+buffer.toFixed(2),
+      km:+f.km.toFixed(2), kmh:f.kmh==null?null:Math.round(f.kmh),
+      hdg:Math.round(f.hdg)};
+  }
+  return {feed,live,aim,capFor,clock,side,hav,bear,norm,fold,nearestIdx,reset,
+    K:{AHEAD,CITY_CAP,NEAR_CAP,FAR_CAP,CITY_R,MIN_BUFFER,MAX_BUFFER,STALE,OFFROUTE}};
+})();
+
+// What is on screen, so the line can stay glued to the bus between renders.
+let CURSIGHT=null;
+
+// The label the guide actually reads off the map. Static, we can only honestly
+// give the name. Live, we can give the window: "Esja  3h right · 6.4 km" still
+// works when the loop is run backwards, and "on your left" does not.
+function sightLabel(t, a){
+  if(!t || !t.name) return "";
+  if(!a || !a.draw) return esc(t.name);
+  const km = a.d<1 ? Math.round(a.d*1000)+" m" : a.d.toFixed(1)+" km";
+  const w  = (a.side==="ahead"||a.side==="behind") ? a.side : (a.clock+"h "+a.side);
+  return esc(t.name)+' <span style="opacity:.68;font-weight:600">'+w+' · '+km+'</span>';
+}
+
+// The name sits TO THE RIGHT OF THE ARROW. Flat right, on screen — not along
+// the bearing, not perpendicular to it, not whichever side an algorithm picks.
+// 1 Oct: left first, then "actually to the right is better".
+function placeLabel(){
+  if(!SIGHTLBL||!SIGHTLBL.getElement) return;
+  const el=SIGHTLBL.getElement(); const d=el&&el.querySelector(".slbl");
+  if(!d) return;
+  // the marker is anchored on the arrow, so 0% puts the pill's LEFT edge on it;
+  // 14px more is the gap clear of the arrowhead.
+  d.style.transform="translate(0,-50%) translate(14px,0)";
+}
+
+// Is this cue inside a walking stop? Cue ids are tour.section.block, 1-based.
+function isStopCue(c){
+  if(!c||!c.id) return false;
+  const si=+String(c.id).split(".")[2];
+  const sec=S.sections[si-1];
+  return !!(sec && sec.kind==="stop");
+}
+
+// ONE draw, two possible origins. The bus when we know where it is and the
+// thing is genuinely in front; the baked pin otherwise.
+// Rule 2, enforced live: if the landmark is behind us or out of its cap RIGHT
+// NOW, we do NOT draw a line out of the back window from the bus — we fall back
+// to the pin, which is the spot on the road where it WAS the view. The line
+// stays useful and it never claims something is in front when it is not.
+function drawSight(c, t, frame, extra){
+  const a=AIM.aim(t,c);
+  const useLive=!!(a&&a.draw);
+  const o=useLive ? [a.from.lat,a.from.lon] : [c.pin.lat,c.pin.lon];
+  const p=[t.lat,t.lon];
+  SIGHT.setLatLngs([o,p]).addTo(map); aimSight(o,p);
+  const ang=brg(o,p);
+  if(SIGHTARROW) SIGHTARROW.remove();
+  SIGHTARROW=L.marker(p,{interactive:false,icon:L.divIcon({className:"",iconSize:[10,10],iconAnchor:[5,10],
+    html:`<div class="sarrow" style="transform:rotate(${ang}deg);transform-origin:50% 100%"></div>`})}).addTo(map);
+  if(SIGHTLBL) SIGHTLBL.remove();
+  SIGHTLBL=t.name?L.marker(p,{interactive:false,icon:L.divIcon({className:"",iconSize:[0,0],iconAnchor:[0,0],
+    html:`<div class="slbl" style="visibility:hidden">${sightLabel(t,a)}</div>`})}).addTo(map):null;
+  if(SIGHTLBL){ placeLabel();
+    const _d=SIGHTLBL.getElement()&&SIGHTLBL.getElement().querySelector(".slbl");
+    if(_d) _d.style.visibility=""; }
+  CURSIGHT={cue:c,target:t,live:useLive};
+  paintUrgency(sightUrgency(a?a.d:null, a?a.buffer:null));
+  if(frame){
+    // ALWAYS FRAME THE WHOLE SIGHTLINE. The bus, the thing, and the road
+    // between them are in shot every time — a sightline you cannot follow is
+    // not worth drawing.
+    const pts=[o,p].concat((extra||[]).map(x=>[x.lat,x.lon]));
+    // A LONG SIGHTLINE HAS TO STAY LEGIBLE. The Buffer is becoming time-based,
+    // which at 90 kph means lines fifteen kilometres long. The old framing just
+    // fitted the bounds, so the longer the line the smaller the bus, until it
+    // was a speck in a field of grey and told the guest nothing.
+    //   * minZoom 9 — below that Iceland is a shape, not a place
+    //   * heavier padding at the bottom so the bus sits LOW in the frame with
+    //     the Location above it. That is the view out of the windscreen, and it
+    //     also keeps the sightline label off the block card.
+    const B=L.latLngBounds(pts).pad(0.28);
+    // AT A WALKING STOP THE MAP HOLDS STILL. The guests are not moving, so the
+    // map should not fly in and out between blocks: at Þingvellir the targets
+    // run 486 m (Almannagjá) to 24.5 km (Skjaldbreiður) and fitBounds gave
+    // 15,15,15,14,15,12,15,15,10 down one section — "the zoom level is all over
+    // the place". Inside a stop the zoom is SNAPPED to one of three steps and
+    // the frame stays centred on the bay, so twelve of fourteen blocks sit at
+    // exactly the same zoom and only a genuinely long view steps out.
+    /* AND THE SAME DISCIPLINE ON THE MOVE. 2 Oct 2026, Ritchie: "you need to be
+       more careful with the zoom." Stops were snapped; drive legs were still on
+       fitBounds, so the zoom tracked the length of the sightline and nothing
+       else. Þingvallavatn (1.5 km) framed the lake; the very next block,
+       Skjaldbreiður (21.6 km), pulled back far enough to show Borgarnes, the
+       Atlantic and Selfoss in one frame. Two blocks apart on the same road, and
+       the guest has to re-learn the map every time the card changes.
+
+       A ladder instead. Five steps, so a short line and a long one on the same
+       stretch of road mostly land on the SAME rung, and the map only steps out
+       when the view genuinely is a long one. Never below 11 on the move: at 10
+       Iceland stops being a place you are driving through and starts being a
+       shape in an atlas. */
+    const d=AIM.hav(o,p);
+    let z;
+    if(isStopCue(c)){
+      z = d<=2 ? 14 : d<=10 ? 12 : 10;           // standing still, unchanged
+    } else {
+      /* FIT FIRST, THEN SNAP. A ladder keyed on distance alone was the wrong
+         idea twice over: too loose and the 21 km line to Skjaldbreiður showed
+         Borgarnes and the Atlantic; too tight and the mountain fell off the
+         screen entirely. What the guest needs is simple — the bus and the thing
+         they are being told to look at, both on the glass — so ask Leaflet what
+         zoom actually FITS, and only then round it to a half step. Fitting is
+         guaranteed, and two blocks with similar views land on the same rung
+         instead of drifting a notch apart every card.
+
+         THE FLOOR IS 10, AND IT IS A FLOOR, NOT A TARGET. The map is a short
+         strip — 794 x 267 on a laptop, shorter on a phone — so a 21 km line
+         running north–south needs real room. Clamping at 11, then at 10.5,
+         measured out at 309 px of sightline in a 267 px window: the bus below
+         the bottom edge, Skjaldbreiður above the top, and the guest told to
+         look at something the map does not show. That is worse than a wide
+         view. getBoundsZoom already knows the window; let it answer, snap the
+         answer to a half step, and only stop it going below 10. In practice
+         everything ordinary still lands at 12–14 and only the genuinely long
+         views step out — which is the consistency Ritchie asked for, rather
+         than the illusion of it. */
+      /* Hekla is 90 km away and there is no honest way to draw that line inside
+         a 267 px strip at zoom 10. One rung lower exists for exactly that block
+         and the handful like it; getBoundsZoom only reaches for it when the
+         view genuinely demands it, so the ordinary road still sits at 12–14. */
+      z = Math.max(9, Math.min(15, Math.floor(map.getBoundsZoom(B)*2)/2));
+    }
+    map.setView(B.getCenter(), z, {animate:true,duration:.45});
+  }
+  return useLive;
+}
+
+// Keep the line glued to the bus as it moves. The origin moves; the framing
+// does NOT — the guide is allowed to pinch and pan without the map yanking
+// itself back every second. No markers are recreated, so nothing flickers.
+// How urgent does the line look? One place, so the first draw and every
+// refresh agree. `d` is km from the bus to the Location.
+function sightUrgency(d, buf){
+  if(d==null) return "";
+  if(d <= 0.20) return "sight-arrived";
+  const soon = Math.max(2.0, (buf||0)/3);
+  return d <= soon ? "sight-soon" : "";
+}
+function paintUrgency(cls){
+  // closing in -> the swell runs out faster. SMIL will not pick up a new dur
+  // mid-run, so each stop's animation is restarted when the speed changes.
+  const g = document.getElementById("sgrad");
+  if(g){
+    const want = cls==="sight-soon" ? "2s" : "3.6s";
+    if(g.getAttribute("data-dur") !== want){
+      g.setAttribute("data-dur", want);
+      g.querySelectorAll("animate").forEach(an=>{
+        an.setAttribute("dur", want);
+        try{ an.beginElement(); }catch(e){}
+      });
+    }
+  }
+  [SIGHT].forEach(l=>{
+    const el = l.getElement && l.getElement();
+    if(!el) return;
+    el.classList.remove("sight-soon","sight-arrived");
+    if(cls) el.classList.add(cls);
+  });
+}
+
+function refreshSight(){
+  const cs=CURSIGHT; if(!cs||!cs.cue||!cs.cue.pin||!cs.target) return;
+  const a=AIM.aim(cs.target,cs.cue);
+  const use=!!(a&&a.draw);
+  const o=use?[a.from.lat,a.from.lon]:[cs.cue.pin.lat,cs.cue.pin.lon];
+  const p=[cs.target.lat,cs.target.lon];
+  SIGHT.setLatLngs([o,p]); aimSight(o,p);
+  paintUrgency(sightUrgency(a?a.d:null, a?a.buffer:null));
+  if(SIGHTARROW && SIGHTARROW.getElement){
+    const el=SIGHTARROW.getElement(), d=el&&el.querySelector(".sarrow");
+    if(d) d.style.transform="rotate("+brg(o,p)+"deg)";
+  }
+  if(SIGHTLBL && SIGHTLBL.getElement){
+    const el=SIGHTLBL.getElement(), d=el&&el.querySelector(".slbl");
+    if(d){ d.innerHTML=sightLabel(cs.target,a); placeLabel(); }
+  }
+  cs.live=use;
+}
+
+function focusBlock(id, only){
   const c=CUE[id];
+  // ONE LINE. EVER. Called without a specific target this used to fan out every
+  // extra at once — five lines across the Mosfellsdalur valley, which is the
+  // thing Ritchie has now asked three times not to see. The default is the
+  // block's own subject; the extras are reached one at a time by scrolling
+  // onto their paragraph, and never all together.
+  if(!only && c && c.target) only = c.target;
   if(!c||!c.pin){
     // story block: the dot keeps rolling down the road instead of camping on
     // the previous landmark, and the old sightline doesn't linger.
-    SIGHTC.remove(); SIGHT.remove(); SIGHTDOTC.remove(); SIGHTDOT.remove();
+    SIGHT.remove();
     if(SIGHTARROW){SIGHTARROW.remove();SIGHTARROW=null;}
     if(SIGHTLBL){SIGHTLBL.remove();SIGHTLBL=null;}
-    clearSightExtras();
+    clearSightExtras(); CURSIGHT=null; paintUrgency("");
     const pr=PROG[id];
     if(pr!=null){
       const pt=pointAt(pr);
@@ -991,50 +2110,26 @@ function focusBlock(id){
     return;
   }
   pointHere([c.pin.lat,c.pin.lon],PROG[id]);
-  if(c.target){
-    SIGHTC.setLatLngs([[c.pin.lat,c.pin.lon],[c.target.lat,c.target.lon]]).addTo(map);
-    SIGHT.setLatLngs([[c.pin.lat,c.pin.lon],[c.target.lat,c.target.lon]]).addTo(map);
-    SIGHTDOTC.setLatLng([c.target.lat,c.target.lon]).addTo(map);
-    SIGHTDOT.setLatLng([c.target.lat,c.target.lon]).addTo(map);
-    const ang=brg([c.pin.lat,c.pin.lon],[c.target.lat,c.target.lon]);
-    if(SIGHTARROW) SIGHTARROW.remove();
-    SIGHTARROW=L.marker([c.target.lat,c.target.lon],{interactive:false,icon:L.divIcon({className:"",iconSize:[10,10],iconAnchor:[5,10],
-      html:`<div class="sarrow" style="transform:rotate(${ang}deg);transform-origin:50% 100%"></div>`})}).addTo(map);
-    if(SIGHTLBL) SIGHTLBL.remove();
-    SIGHTLBL=c.target.name?L.marker([c.target.lat,c.target.lon],{interactive:false,icon:L.divIcon({className:"",iconSize:[0,0],iconAnchor:[0,-10],
-      html:`<div class="slbl" style="transform:translateX(-50%)">${esc(c.target.name)}</div>`})}).addTo(map):null;
-    // Extra targets: one dashed line + dot + label per named thing.
-    // Extras draw LIGHTER than the primary, and their labels stagger
-    // above/below their dots in turn — four pills in a row otherwise
-    // pile into one unreadable heap (the Mosfellsdalur lesson).
+
+  // ONE PLACE AT A TIME. `only` is the target the paragraph you are reading is
+  // actually about. Mosfellsdalur names five things at once and drawing all
+  // five turns the map into a plate of spaghetti; isolating one makes the
+  // sightline mean something again. Called with nothing, it draws them all,
+  // which is right for the moment a block first opens.
+  if(c.target && only){
     clearSightExtras();
-    (c.targets||[]).forEach((t,ix)=>{
-      SIGHTX.push(L.polyline([[c.pin.lat,c.pin.lon],[t.lat,t.lon]],{color:"#101418",weight:4.5,opacity:.5,dashArray:"4,6",interactive:false}).addTo(map));
-      SIGHTX.push(L.polyline([[c.pin.lat,c.pin.lon],[t.lat,t.lon]],{color:"#d4a94a",weight:2.2,opacity:.95,dashArray:"4,6",interactive:false}).addTo(map));
-      SIGHTX.push(L.circleMarker([t.lat,t.lon],{radius:4,color:"#101418",weight:3,fill:false,opacity:.5,interactive:false}).addTo(map));
-      SIGHTX.push(L.circleMarker([t.lat,t.lon],{radius:3.5,color:"#d4a94a",weight:2,fill:false,opacity:.9,interactive:false}).addTo(map));
-      const anch=[[0,26],[0,-14]][ix%2];   // alternate just-above / just-below — a pill
-                                           // must stay glued to ITS dot or the map lies
-      if(t.name) SIGHTX.push(L.marker([t.lat,t.lon],{interactive:false,icon:L.divIcon({className:"",iconSize:[0,0],iconAnchor:anch,
-        html:`<div class="slbl slbl2" style="transform:translateX(-50%)">${esc(t.name)}</div>`})}).addTo(map));
-    });
-    // Zoom discipline: near targets get framed; far mountains get a steady wide
-    // view with the sightline running off-screen toward them - no more lurching
-    // from street level to satellite orbit between two swipes. Frames ALL
-    // named targets when a block carries several.
-    const allT=[c.target].concat(c.targets||[]);
-    const tkm=Math.max(...allT.map(t=>Math.hypot((t.lat-c.pin.lat)*111.32,
-                         (t.lon-c.pin.lon)*111.32*Math.cos(c.pin.lat*Math.PI/180))));
-    if(tkm<=8)
-      map.fitBounds(L.latLngBounds([[c.pin.lat,c.pin.lon]].concat(allT.map(t=>[t.lat,t.lon]))).pad(0.25),
-                    {animate:true,duration:.4,maxZoom:14});
-    else
-      map.setView([c.pin.lat,c.pin.lon],11,{animate:true,duration:.4});
+    drawSight(c, only, true);
+    return;
+  }
+
+  if(c.target){
+    clearSightExtras();
+    drawSight(c, c.target, true, c.targets||[]);
   }else{
-    SIGHTC.remove(); SIGHT.remove(); SIGHTDOTC.remove(); SIGHTDOT.remove();
+    SIGHT.remove();
     if(SIGHTARROW){SIGHTARROW.remove();SIGHTARROW=null;}
     if(SIGHTLBL){SIGHTLBL.remove();SIGHTLBL=null;}
-    clearSightExtras();
+    clearSightExtras(); CURSIGHT=null; paintUrgency("");
     map.setView([c.pin.lat,c.pin.lon],14,{animate:true,duration:.4});
   }
 }
@@ -1045,13 +2140,13 @@ const STOPPHOTOS={
   // Shown ONLY when the block sits in a drive section — see blockRow().
   "almannagja":            {src:"images/stops/thingvellir.webp",         cr:"Diego Delso / CC BY-SA 4.0"},
   "geysir":                {src:"images/stops/geysir.webp",              cr:"Andreas Tille / CC BY-SA 3.0"},
-  "hvita gullfoss":        {src:"images/stops/gullfoss.webp",            cr:"Diego Delso / CC BY-SA 4.0"},
-  "reykholt fridheimar":   {src:"images/stops/fridheimar.webp",          cr:"Pierre-Selim Huard / CC BY 4.0"},
+  "gullfoss":        {src:"images/stops/gullfoss.webp",            cr:"Diego Delso / CC BY-SA 4.0"},
+  "fridheimar":   {src:"images/stops/fridheimar.webp",          cr:"Pierre-Selim Huard / CC BY 4.0"},
   "solheimajokull":        {src:"images/stops/solheimajokull.webp",      cr:"Netha Hussain / CC BY-SA 4.0"},
-  "reynisfjara reynisdrangar":{src:"images/stops/reynisfjara.webp",      cr:"Bernd Thaller from Graz, Austria / CC BY 2.0"},
+  "reynisfjara":{src:"images/stops/reynisfjara.webp",      cr:"Bernd Thaller from Graz, Austria / CC BY 2.0"},
   "vikurkirkja":           {src:"images/stops/vik.webp",                 cr:"AstroAnthony / CC BY 4.0"},
   "skogafoss":             {src:"images/stops/skogafoss.webp",           cr:"Jakub Ha\u0142un / CC BY 4.0"},
-  "seljalandsfoss gljufrabui":{src:"images/stops/seljalandsfoss.webp",   cr:"Jakub Ha\u0142un / CC BY 4.0"},
+  "seljalandsfoss":{src:"images/stops/seljalandsfoss.webp",   cr:"Jakub Ha\u0142un / CC BY 4.0"},
   "kirkjubaejarklaustur":  {src:"images/stops/kirkjubaejarklaustur.webp",cr:"Eysteinn Gu\u00f0ni Gu\u00f0nason / CC BY-SA 4.0"},
   "fjallsarlon":           {src:"images/stops/fjallsarlon.webp",         cr:"Jakub Ha\u0142un / CC BY 4.0"},
   "jokulsarlon":           {src:"images/stops/jokulsarlon.webp",         cr:"Jakub Ha\u0142un / CC BY 4.0"},
@@ -1059,7 +2154,7 @@ const STOPPHOTOS={
   "borgarnes":             {src:"images/stops/borgarnes.webp",           cr:"Eysteinn Gu\u00f0ni Gu\u00f0nason / CC BY-SA 4.0"},
   "kirkjufell":            {src:"images/stops/kirkjufell.webp",          cr:"Steven Diaz stevendiazphoto / CC0"},
   "olafsvik":              {src:"images/stops/olafsvik.webp",            cr:"Marek \u015alusarczyk (Tupungato) Photo portfolio / CC BY 3.0"},
-  "djupalonssandur dritvik":{src:"images/stops/djupalonssandur.webp",    cr:"Bultro / CC BY-SA 3.0"},
+  "djupalonssandur":{src:"images/stops/djupalonssandur.webp",    cr:"Bultro / CC BY-SA 3.0"},
   "the arnarstapi cliffs": {src:"images/stops/arnarstapi.webp",          cr:"Ilya Grigorik / CC BY-SA 3.0"},
   "ytri-tunga":            {src:"images/stops/ytri-tunga.webp",          cr:"Jakub Ha\u0142un / CC BY-SA 4.0"},
   "fossa":                 {src:"images/stops/selvallafoss.webp",        cr:"Codas / CC BY-SA 4.0"},
@@ -1074,35 +2169,37 @@ const STOPPHOTOS={
   "dyrholaey":             {src:"images/drive/dyrholaey.webp",           cr:"Jakub Ha\u0142un / CC BY 4.0"},
   "katla":                 {src:"images/drive/myrdalsjokull.webp",       cr:"Caspar Gutsche / CC BY-SA 4.0"},
   "raudholar":             {src:"images/drive/raudholar.webp",           cr:"Roman Z / CC BY-SA 3.0"},
-  "markarfljot hlidarendi":{src:"images/drive/hlidarendi.webp",          cr:"Bromr / CC BY-SA 3.0"},
+  "hlidarendi":{src:"images/drive/hlidarendi.webp",          cr:"Bromr / CC BY-SA 3.0"},
   "vestmannaeyjar":        {src:"images/drive/vestmannaeyjar.webp",      cr:"Diego Delso / CC BY-SA 4.0"},
   "keldur":                {src:"images/drive/keldur.webp",              cr:"Oblomov2 / CC0"},
   "eyjafjallajokull":      {src:"images/drive/eyjafjallajokull.webp",    cr:"TommyBee / Public domain"},
   "hellisheidarvirkjun":   {src:"images/drive/hellisheidarvirkjun.webp", cr:"ThinkGeoEnergy / CC BY 2.0"},
   "johannes sveinsson kjarval":{src:"images/drive/kjarvalsstadir.webp",  cr:"TommyBee / Public domain"},
-  "ellidaardalur paradisardalur":{src:"images/drive/ellidaardalur.webp",cr:"Steinninn / CC BY 4.0"},
   "thjorsa":               {src:"images/drive/thjorsa.webp",             cr:"TommyBee / Public domain"},
   "hella":                 {src:"images/drive/hella.webp",               cr:"Steinninn / CC BY 4.0"},
   "landeyjar plains":      {src:"images/drive/landeyjahofn.webp",        cr:"Szilas / Public domain"},
 
   // --- 4.0 Golden Circle, drive legs (10 Sep 2026) -----------------------------
   // Every one of these is a thing you only get through glass on this route. Keys
-  // are the photoKey() of the BLOCK TITLE, which is why "ellidaardalur" is listed
-  // separately from "ellidaardalur paradisardalur": 4.0 titles that block without
-  // the second name, so the picture that already existed had never once rendered.
+  // are the photoKey() of the BLOCK TITLE — so when a compound block gets split,
+  // its key stops matching anything and the picture silently stops rendering.
+  // That is how ten of these ended up shipped to every phone and shown to nobody
+  // until the 25 Sep audit; the twin "ellidaardalur paradisardalur" key that used
+  // to sit up in the drive list was a straight duplicate of this one and is gone.
+  // Rule: split a block, check STOPPHOTOS. _photocheck.py will tell you.
   "ellidaardalur":         {src:"images/drive/ellidaardalur.webp",      cr:"Steinninn / CC BY 4.0"},
   "hveragerdi":            {src:"images/drive/hveragerdi.webp",         cr:"Progresschrome / CC BY 3.0"},
   "ingolfur arnarson":     {src:"images/drive/ingolfsfjall.webp",       cr:"Bromr / CC BY-SA 3.0"},
   "selfoss":               {src:"images/drive/selfoss.webp",            cr:"Steinninn / CC BY 4.0"},
   "olfusa":                {src:"images/drive/olfusa.webp",             cr:"Olga Ernst / CC BY-SA 4.0"},
   "sog river":             {src:"images/drive/sog.webp",                cr:"Bromr / CC BY-SA 3.0"},
-  "grimsnes kerid":        {src:"images/drive/kerid.webp",              cr:"Gerd Eichmann / CC BY-SA 4.0"},
+  "kerid":        {src:"images/drive/kerid.webp",              cr:"Gerd Eichmann / CC BY-SA 4.0"},
   "bruara":                {src:"images/drive/bruara.webp",             cr:"Roman Zacharij / Public domain"},
   "skalholt":              {src:"images/drive/skalholt.webp",           cr:"Qaswed / CC BY-SA 4.0"},
   "icelandic horses":      {src:"images/drive/icelandic-horses.webp",   cr:"David Blaikie / CC BY 2.0"},
   "tungufljot":            {src:"images/drive/tungufljot.webp",         cr:"Steinninn / CC BY 4.0"},
   "haukadalur":            {src:"images/drive/haukadalur.webp",         cr:"Diego Delso / CC BY-SA 4.0"},
-  "laugarvatn apavatn":    {src:"images/drive/laugarvatn.webp",         cr:"Andreas Tille / CC BY-SA 4.0"},
+  "laugarvatn":            {src:"images/drive/laugarvatn.webp",         cr:"Andreas Tille / CC BY-SA 4.0"},
   "hekla":                 {src:"images/drive/hekla.webp",              cr:"Hansueli Krapf / CC BY-SA 3.0"},
   "mosfellsdalur":         {src:"images/drive/mosfellsdalur.webp",      cr:"Stig Nygaard / CC BY 2.0"},
   "mosfellsbaer":          {src:"images/drive/mosfellsbaer.webp",       cr:"Bromr / CC BY-SA 3.0"},
@@ -1113,6 +2210,11 @@ const STOPPHOTOS={
   "kjalarnesthing":        {src:"images/drive/kjalarnes.webp",          cr:"Hansueli Krapf / CC BY-SA 3.0"},
   "mount esja":            {src:"images/drive/esja.webp",               cr:"Axel Kristinsson / CC BY 2.0"},
   "kristnitokuhraun":      {src:"images/drive/kristnitokuhraun.webp",   cr:"Olga Ernst / CC BY-SA 4.0"},
+  // The block is titled "The Cave People", not "Laugarvatnshellar" — the key was
+  // the place, and photoKey works off the TITLE. Dead for as long as it has been
+  // there, which is why _photocheck.py exists. Note the colon sits hard against
+  // the quote: that tool's regex requires it, so padding here hides the key from
+  // the very check that is meant to catch it going stale.
   "the cave people":       {src:"images/drive/laugarvatnshellir.webp",  cr:"Steinninn / CC BY 4.0"}
 };
 /* Strip emoji, accents and punctuation so "\ud83d\udca7 Sel\u00f0jalandsfoss & Glj\u00fafrab\u00fai"
@@ -1130,6 +2232,87 @@ function blockPhoto(block){
   if(!block) return null;
   return STOPPHOTOS[photoKey(block.title)] || null;
 }
+// A block like Mosfellsdalur names five places at once — Hrísbrú, Gljúfrasteinn,
+// Egill's farm, Laxnes, Mosfell — and drawing all five sightlines at the same
+// time is unreadable. So each bullet is tagged with the place it actually talks
+// about, and the map follows what you are reading instead of showing everything.
+// Common nouns are not place names. "Laxnes Horse Farm" contributes "horse"
+// and "farm"; the silver paragraph mentions a horse in passing and was handed
+// to Laxnes, leaving Egill's own farm — the thing the paragraph is actually
+// about — with no line at all.
+const GENERIC = new Set(["horse","farm","burial","ground","church","falls","foss",
+  "valley","river","lake","pool","rock","mountain","hill","bridge","house","museum",
+  "power","station","centre","center","island","beach","road","town","village","park"]);
+const TAKEN = {};
+function tgtAttr(b, text){
+  const c = CUE[b.id];
+  if(!c) return "";
+  const all = (c.target?[c.target]:[]).concat(c.targets||[]);
+  if(all.length < 2) return "";
+  // A paragraph may DECLARE its target: b.btgt[i] is an index into `all`.
+  // Guessing from the prose is the fallback, never the rule — "Laxness" the
+  // man and "Laxnes" the farm are the same word, because he was named after
+  // the farm, and no amount of matcher cleverness can tell those apart.
+  // A null entry means we do not have a verified coordinate for what this
+  // paragraph is about. No data-tgt, so the scroll watcher skips it and the
+  // line already on screen holds — better than pointing at the wrong rock.
+  if(Array.isArray(b.btgt)){
+    const k = (b.bullets||[]).indexOf(text);
+    if(k >= 0 && k < b.btgt.length){
+      const v = b.btgt[k];
+      if(v === null || v === "") return "";
+      // by NAME is the written form — an index would break the moment a cue's
+      // targets were reordered into the order the coach drives past them
+      if(typeof v === "string"){
+        const i = all.findIndex(t => (t.name||"") === v);
+        if(i >= 0) return ` data-tgt="${i}"`;
+        return "";                       // named a place this cue does not carry
+      }
+      if(Number.isInteger(v) && v >= 0 && v < all.length) return ` data-tgt="${v}"`;
+    }
+  }
+  // apostrophes off, so "Egil's saga" can still find "Egill's farm"
+  const norm = x => String(x).replace(/\*\*/g,"").replace(/[\u2018\u2019']/g,"").toLowerCase();
+  const plain = norm(text);
+  // longest name first, so "Egill's farm" beats a bare "Egill" elsewhere
+  const ranked = all.map((t,i)=>({t,i,n:norm(t.name||"")}))
+                    .filter(x=>x.n.length>3)
+                    .sort((a,b2)=>b2.n.length-a.n.length);
+  // A stem that is part of the BLOCK'S OWN NAME is useless: "Mosfell" is in
+  // "Mosfellsdalur", which is in every paragraph, so it swallowed all four and
+  // left Hrísbrú and Gljúfrasteinn with no paragraph at all. Exact names first,
+  // then stems, and never a stem the block title already contains.
+  // Three tiers, strongest first. The paragraph about the dig says "Hrísbrú"
+  // in so many words AND mentions Egil in passing; without this order the
+  // loose stem "egil" won and the dig pointed at the wrong farm.
+  //   1. the whole target name, verbatim
+  //   2. a distinctive whole word from it, verbatim
+  //   3. a four-letter stem, for Icelandic declension
+  const own = norm(b.title);
+  const wordsOf = r => r.n.split(/[^a-z0-9áðéíóúýþæö]+/i)
+                          .filter(w=>w.length>4 && !own.includes(w.slice(0,5)) && !GENERIC.has(w));
+  // A target already claimed by an earlier paragraph goes to the back of the
+  // queue, so four paragraphs naming overlapping places still end up with one
+  // line each instead of three of them pointing at Laxnes.
+  TAKEN[b.id] = TAKEN[b.id] || new Set();
+  const taken = TAKEN[b.id];
+  const tiers = [
+    r => plain.includes(r.n),
+    r => wordsOf(r).some(w => plain.includes(w)),
+    r => wordsOf(r).some(w => plain.includes(w.slice(0,4))),
+  ];
+  for(const test of tiers){
+    let fallback = null;
+    for(const r of ranked){
+      if(!test(r)) continue;
+      if(!taken.has(r.i)){ taken.add(r.i); return ` data-tgt="${r.i}"`; }
+      if(fallback === null) fallback = r.i;
+    }
+    if(fallback !== null) return ` data-tgt="${fallback}"`;
+  }
+  return "";
+}
+
 function blockRow(b, kind){
   const say=(b.say||[]).map(s=>`<div><i>[${esc(s[1])}]</i> — <b>${esc(s[0])}</b>${s[2]?` <span class="gloss">(${esc(s[2])})</span>`:""}</div>`).join("");
   const heads=(b.heads||[]).map(h=>`<div class="sublab">${esc(h[0])}</div><ul>${h[1].map(x=>`<li>${md(x)}</li>`).join("")}</ul>`).join("");
@@ -1149,7 +2332,7 @@ function blockRow(b, kind){
       ${ph?`<figure class="stopphoto"><img src="${ph.src}" alt="" loading="lazy"><figcaption>📷 ${esc(ph.cr)}</figcaption></figure>`:""}
       ${b.hook?`<div class="hook">${md(b.hook)}</div>`:""}
       ${heads}${pre}
-      ${(b.bullets&&b.bullets.length)?`<ul class="blist">${b.bullets.map(x=>trkCard(x)||actCard(x)||`<li>${md(x)}</li>`).join("")}</ul>`:""}
+      ${(b.bullets&&b.bullets.length)?`<ul class="blist">${b.bullets.map(x=>trkCard(x)||actCard(x)||`<li${tgtAttr(b,x)}>${md(x)}</li>`).join("")}</ul>`:""}
       ${b.point?`<div class="pt">${md(b.point)}</div>`:""}
       ${b.mic?`<div class="mc">${md(b.mic)}</div>`:""}
       ${say?`<details class="say"><summary><span class="chev">▶</span><span class="sublab">How to say it</span><span class="cnt">${(b.say||[]).length}</span></summary>${say}</details>`:""}
@@ -1179,30 +2362,52 @@ const track=$("track"), steps=$("steps"), list=$("days");
 steps.innerHTML='<button class="nav" id="pv">‹</button><div id="dots"></div><span id="chip"></span><button class="nav" id="nx">›</button>';
 
 function paintTrack(){
-  track.innerHTML="";
+  // The chip row is built ONCE per tour and only restyled afterwards. Rebuilding it
+  // on every render tore the chips out from under the finger: a tap that started on
+  // an old node finished on a new one, the browser fired no click, and the stop
+  // looked dead. GPS redraws constantly on a moving bus, so that was most taps.
+  const sig = TOUR.id + "|" + S.sections.length;
+  if(track.getAttribute("data-sig") !== sig){
+    track.setAttribute("data-sig", sig);
+    track.innerHTML="";
+    S.sections.forEach((sec,i)=>{
+      const el=document.createElement("div");
+      const isStop = sec.kind==="stop";
+      el.className="leg"+(isStop?" stop":" drive");
+      // Every other drive is obvious from the stops either side of it. The first one
+      // isn't — nothing precedes it — so it names where the day starts. Origin is the
+      // text before the arrow, cut to its first word so "BSÍ Bus Terminal" reads "BSÍ".
+      let label = isStop ? sec.title : "";
+      if(!isStop && i===0) label = S.origin || "";
+      if(!isStop && i===0) el.classList.add("origin");
+      el.innerHTML='<div class="ic">'+(isStop?"📍":"🚌")+'</div>'+
+                   (label?'<span class="nm">'+esc(label)+'</span>':"");
+      el.title=sec.title;
+      el.setAttribute("aria-label",sec.title);
+      el.onclick=()=>{ if(window.__gpsPause) __gpsPause(); SI=i; BI=0; render(); };
+      track.appendChild(el);
+    });
+  }
   S.sections.forEach((sec,i)=>{
-    const el=document.createElement("div");
-    const isStop = sec.kind==="stop";
-    el.className="leg"+(i<SI?" done":"")+(i===SI?" now":"")+(isStop?" stop":" drive");
-    // Every other drive is obvious from the stops either side of it. The first one
-    // isn't — nothing precedes it — so it names where the day starts. Origin is the
-    // text before the arrow, cut to its first word so "BSÍ Bus Terminal" reads "BSÍ".
-    let label = isStop ? sec.title : "";
-    if(!isStop && i===0) label = S.origin || "";
-    if(!isStop && i===0) el.classList.add("origin");
-    el.innerHTML='<div class="ic">'+(isStop?"📍":"🚌")+'</div>'+
-                 (label?'<span class="nm">'+esc(label)+'</span>':"");
-    el.title=sec.title;
-    el.setAttribute("aria-label",sec.title);
-    el.onclick=()=>{ if(window.__gpsPause) __gpsPause(); SI=i; BI=0; render(); };
-    track.appendChild(el);
+    const el=track.children[i]; if(!el) return;
+    el.classList.toggle("done", i<SI);
+    el.classList.toggle("now",  i===SI);
   });
-  { const now=track.querySelector(".leg.now");
+  // Only re-centre when the leg actually changes, so a hand-scrolled row stays put.
+  if(track.getAttribute("data-si") !== String(SI)){
+    track.setAttribute("data-si", String(SI));
+    const now=track.querySelector(".leg.now");
     if(now){ const want=now.offsetLeft-(track.clientWidth-now.offsetWidth)/2;
-             track.scrollLeft=Math.max(0,want); } }
-  const dots=$("dots"); dots.innerHTML="";
+             track.scrollLeft=Math.max(0,want); }
+  }
+  // Same deal as the chips: build the dots once per leg, restyle after.
+  const dots=$("dots");
+  const dsig = SI + "|" + S.sections[SI].blocks.length;
+  if(dots.getAttribute("data-sig") !== dsig){ dots.setAttribute("data-sig", dsig); dots.innerHTML=""; }
   S.sections[SI].blocks.forEach((b,i)=>{
-    const d=document.createElement("div");
+    let d=dots.children[i];
+    if(d){ d.className="dot2"+(i<BI?" done":"")+(i===BI?" now":""); return; }
+    d=document.createElement("div");
     d.className="dot2"+(i<BI?" done":"")+(i===BI?" now":"");
     d.title=b.title;
     d.onclick=()=>{ if(window.__gpsPause) __gpsPause(); BI=i; render(); };
@@ -1266,6 +2471,64 @@ function render(){
   paintTrack();
   setTravelled(PROG[b.id]);
   focusBlock(b.id);
+  watchBullets(list, b.id);
+}
+
+// ── the sightline follows what you are reading ──────────────────────────────
+// Mosfellsdalur names Hrísbrú, Gljúfrasteinn, Egill's farm, Laxnes and Mosfell
+// in five separate bullets. Drawing all five lines at once is a plate of
+// spaghetti nobody can read off a moving bus. So: whichever bullet is sitting
+// in the middle of the screen is the one the map draws — scroll down through
+// the block and the sightline walks the valley with you.
+let BULLETWATCH = null;
+function watchBullets(list, id){
+  if(BULLETWATCH){ BULLETWATCH.disconnect(); BULLETWATCH=null; }
+  const c = CUE[id];
+  if(!c || !c.pin || !c.target) return;
+  const all = [c.target].concat(c.targets||[]);
+  if(all.length < 2) return;                 // one target: nothing to choose
+  const rows = [...list.querySelectorAll("li[data-tgt]")];
+  if(!rows.length) return;
+
+  let shown = -1;
+  const pick = () => {
+    // the line of the screen a reader's eye sits on, not a point inside a box
+    // that may not be the thing scrolling
+    const mid = innerHeight * 0.45;
+    let best = null, bestD = 1e9;
+    for(const r of rows){
+      const b = r.getBoundingClientRect();
+      if(b.bottom < 0 || b.top > innerHeight) continue;
+      const d = Math.abs((b.top + b.bottom) / 2 - mid);
+      if(d < bestD){ bestD = d; best = r; }
+    }
+    if(!best) return;
+    const ix = +best.dataset.tgt;
+    if(ix === shown) return;
+    shown = ix;
+    rows.forEach(r => r.classList.toggle("lit", r === best));
+    focusBlock(id, all[ix]);
+  };
+
+  // IntersectionObserver fires on entry; a cheap scroll listener keeps it
+  // honest while the finger is still moving.
+  // Listen on BOTH the block container and the window. On a phone it is the
+  // page that scrolls, not the list, so a listener on the list alone never
+  // fires and the sightline sits on the valley for ever.
+  let tick = null;
+  const onScroll = () => { if(tick) return; tick = requestAnimationFrame(()=>{ tick=null; pick(); }); };
+  list.addEventListener("scroll", onScroll, {passive:true});
+  addEventListener("scroll", onScroll, {passive:true});
+  addEventListener("resize", onScroll, {passive:true});
+  BULLETWATCH = { disconnect(){
+    list.removeEventListener("scroll", onScroll);
+    removeEventListener("scroll", onScroll);
+    removeEventListener("resize", onScroll);
+  } };
+  // Open on ONE line, to the block's own subject — the valley itself. Drawing
+  // all five at once is the plate of spaghetti this feature exists to kill.
+  // Scrolling then walks the individual places, one line at a time.
+  focusBlock(id, all[0]);
 }
 // ---- 🧵 Threads ------------------------------------------------------------
 // The cross-reference index that lives at the foot of the Craft document. It is
@@ -1364,6 +2627,29 @@ function step(d){
   const onWheel = e=>{
     const ax=Math.abs(e.deltaX), ay=Math.abs(e.deltaY);
     if(ax<=ay){ acc=0; return; }                 // vertical — leave it to scroll
+    /* ── AND IF THE POINTER IS OVER SOMETHING THAT SCROLLS SIDEWAYS, IT IS NOT
+       OURS. 8 Oct 2026, Ritchie: "why is the map and blocks moving when my
+       cursor isn't even on the map or script block?" and, separately, "I am
+       unable to scroll here."
+
+       Those were the same bug seen from two ends. This listener is on WINDOW
+       with capture:true, so it took every horizontal gesture on the page before
+       anything else could have it, and turned it into a page-turn. The leg row
+       could never scroll — its gesture was gone before it arrived — and a flick
+       anywhere at all, over the header, over nothing, paged the block.
+
+       Walk up from whatever the pointer is actually over: if anything on the
+       way is scrollable sideways and has somewhere left to go, the gesture
+       belongs to it and this hands it back. */
+    for(let n=e.target; n && n!==document.body; n=n.parentElement){
+      if(!(n instanceof Element)) continue;
+      const ox=getComputedStyle(n).overflowX;
+      if(ox!=="auto" && ox!=="scroll") continue;
+      const max=n.scrollWidth-n.clientWidth;
+      if(max<=2) continue;
+      const room=(e.deltaX>0 && n.scrollLeft<max-1)||(e.deltaX<0 && n.scrollLeft>1);
+      if(room){ acc=0; return; }                  // let it scroll itself
+    }
     if(e.cancelable) e.preventDefault();          // stop Safari's back/forward
     if(lock) return;
     acc += e.deltaX;
@@ -1405,38 +2691,152 @@ function step(d){
     const km=(sp-pr)/100*TOTAL;      // CUM/TOTAL are km already
     __setEta(ns.title, km, Math.max(1,Math.round(km*(R.min/R.km))));
   }
-  function nearestProgress(la,lo){
-    let bd=1e18,bi=0;
-    for(let i=0;i<GEO.length;i++){
-      const dy=(GEO[i][0]-la)*111320, dx=(GEO[i][1]-lo)*111320*Math.cos(la*Math.PI/180);
-      const d=dy*dy+dx*dx;
-      if(d<bd){ bd=d; bi=i; }
+  // Where we are comes from AIM and ONLY from AIM. There used to be a second
+  // global search down here, racing the first with its own answer — twice the
+  // work for two versions of the truth. One tracker, one position, one bus.
+  // ── ADAPTIVE SIGHTLINES: THE FLIGHT RECORDER ─────────────────────────────
+  // The solve moved to AIM and it now DRAWS (see drawSight). What is left here
+  // is the logbook: one row a minute as a heartbeat, plus every moment the live
+  // answer and the baked pin disagree — so a tour can be argued about
+  // afterwards with numbers instead of remembered with vibes.
+  //
+  //     __ADAPT__.report()        // one line per disagreement
+  //     __ADAPT__.csv()           // paste into a sheet
+  //     __ADAPT__.log             // the raw rows
+  //
+  // Constants live in AIM and ONLY in AIM. The old copy of them down here is
+  // gone: it drifted to AHEAD=88 once and made 20 honest blocks read as bugs.
+  const __ADAPT__ = (()=>{
+    const log=[]; let n=0;
+    function solve(pos, staticId){
+      const f=AIM.live(); if(!f) return null;     // no honest answer to record
+      const c=CUE[staticId];
+      const a=(c&&c.target)?AIM.aim(c.target,c):null;
+      const row={t:new Date().toISOString(), km:+f.km.toFixed(2),
+        kmh:f.kmh==null?null:Math.round(f.kmh), hdg:Math.round(f.hdg),
+        staticId:staticId, adaptive:a,
+        // what the static file decided for the block on screen
+        staticDraw:!!(c&&c.target),
+        // and what the guest is actually looking at
+        drawnFrom:(CURSIGHT&&CURSIGHT.live)?"bus":"pin"};
+      const disagree=!!(a && a.draw!==row.staticDraw);
+      if(disagree || n++%60===0){ row.disagree=disagree; log.push(row); }
+      if(log.length>4000) log.shift();
+      return row;
     }
-    return Math.sqrt(bd)<=400 ? CUM[bi]/TOTAL*100 : null;
-  }
+    return {
+      log, solve,
+      report(){
+        const d=log.filter(r=>r.disagree);
+        console.log("ADAPT: "+log.length+" rows, "+d.length+" disagreements");
+        d.forEach(r=>console.log(
+          "  km "+r.km+"  "+r.staticId+"  "+(r.adaptive?r.adaptive.name:"-")+
+          "  static:"+(r.staticDraw?"LINE":"none")+
+          "  adaptive:"+(r.adaptive&&r.adaptive.draw?"LINE":"none")+
+          "  drawn from:"+r.drawnFrom+
+          (r.adaptive?("  d="+r.adaptive.d+"km rel="+r.adaptive.rel+
+            " ("+r.adaptive.clock+"h "+r.adaptive.side+") cap="+r.adaptive.cap):"")));
+        return d.length;
+      },
+      csv(){
+        const h="time,km,kmh,heading,block,target,dist_km,rel_deg,clock,side,cap_km,secs,buffer_km,adaptive_draw,static_draw,drawn_from,disagree";
+        return [h].concat(log.map(r=>[r.t,r.km,r.kmh,r.hdg,r.staticId,
+          r.adaptive?('"'+r.adaptive.name+'"'):"",r.adaptive?r.adaptive.d:"",
+          r.adaptive?r.adaptive.rel:"",r.adaptive?r.adaptive.clock:"",
+          r.adaptive?r.adaptive.side:"",r.adaptive?r.adaptive.cap:"",
+          r.adaptive?r.adaptive.secs:"",r.adaptive?r.adaptive.buffer:"",
+          r.adaptive?r.adaptive.draw:"",r.staticDraw,r.drawnFrom,
+          !!r.disagree].join(","))).join("\n");
+      }
+    };
+  })();
+  window.__ADAPT__=__ADAPT__;
+
   function tick(pos){
     const la=pos.coords.latitude, lo=pos.coords.longitude, acc=pos.coords.accuracy||0;
+    // A fix with no usable position is not a fix. The Geolocation API always
+    // hands over numbers, so this never fired on the road — but it threw
+    // straight out of Leaflet's setLatLng in the stress test, which means one
+    // junk fix from a future browser would have taken the whole GPS handler
+    // down with it. One line, and the handler survives anything.
+    if(!isFinite(la) || !isFinite(lo)) return;
     if(!mark){
       mark=L.marker([la,lo],{interactive:false,zIndexOffset:1000,
         icon:L.divIcon({className:"",iconSize:[14,14],iconAnchor:[7,7],html:'<div class="gpsdot"></div>'})}).addTo(map);
       ring=L.circle([la,lo],{radius:acc,color:"#5ec8f2",weight:1,opacity:.35,fillOpacity:.08,interactive:false}).addTo(map);
     }else{ mark.setLatLng([la,lo]); ring.setLatLng([la,lo]).setRadius(acc); }
-    const pr=nearestProgress(la,lo);
+    // THE LIVE SOLVE, and the only place the bus gets located. AIM takes the
+    // fix, the sightline on screen re-aims itself from where the bus actually
+    // is, and the paging below reads its position off the same answer. All of
+    // it is wrapped: a sightline that throws must never stop the paging.
+    let fix=null;
+    try{ fix=AIM.feed(pos); }catch(e){}
+    try{ refreshSight(); }catch(e){}
+    const pr = (fix && fix.off<=AIM.K.OFFROUTE) ? fix.km/TOTAL*100 : null;
+    try{ __ADAPT__.solve(pos, S.sections[SI].blocks[BI].id); }catch(e){}
     updateETA(pr);                             // the chip keeps counting even while paging is paused
     if(Date.now()<pausedUntil) return;
     btn.classList.remove("paused");
     if(pr==null) return;                       // off the route — just show the dot
-    const f=flat(); let best=-1;
-    for(let i=0;i<f.length;i++){
-      const id=S.sections[f[i].si].blocks[f[i].bi].id;
-      if(PROG[id]<=pr+0.2) best=i;
-    }
+    /* ═══ ONE BLOCK AT A TIME, AND NOT WHILE PARKED ════════════════════════
+       8 Oct 2026, Ritchie: "yesterday when I was at BSÍ I enabled the GPS and
+       the phone took the screen about four blocks ahead."
+
+       Not the phone. Five blocks on GDC.1 sit at exactly 2.88% — the Elliðaár
+       Falls, Úlfarsfell, Hamrahlíð, Mount Esja and Kjalarnesþing all fire on
+       the same stretch of Vesturlandsvegur. The position fix accepted a fix
+       up to 400 m off the line, and at BSÍ the outbound and homeward legs run
+       within metres of each other, so one ordinary city fix is worth a couple
+       of per cent. The loop below then walked the WHOLE list and kept the last
+       match, so that single fix paged past all five at once.
+
+       Two rules, both of which simply describe a bus:
+         • never advance more than one block per fix — if the coach really has
+           moved, the next fix a second later moves it on again, and a wrong
+           fix can now cost one block instead of five
+         • do not advance at all below walking pace — sitting at BSÍ with the
+           engine off is not progress, and the guests have not seen anything yet
+       Going BACK is untouched: that is the guide tapping, and he is allowed. */
+    /* ═══ A BUS WALKS A LIST, IT DOES NOT SEARCH IT ════════════════════════
+       8 Oct 2026, Ritchie, live on the road: "we are not even at Kristnitöku-
+       hraun and it's already moving to Selfoss."
+
+       This loop scanned the WHOLE list and kept the LAST block whose progress
+       was behind us. That only works if progress climbs steadily down the
+       list, and it does not. Every tour files some blocks out of road order:
+       Skjaldbreiður sits after Laugarvatn and reads 11% lower, Orustuhóll
+       follows Foss á Síðu and reads 30% lower. One of those low readings far
+       down the list wins "last match", the pager sets off for it, and the
+       one-block-a-fix guard below marches it there at a block a second.
+
+       Measured against the live files: the screen ran up to 231 km ahead of
+       the bus on SC.3 and SC.4, 26 km on GDC.1. All twelve tours affected.
+
+       So: start from the block we are on, walk FORWARD, and stop dead at the
+       first block we have not reached. Nothing behind us can pull us on, and
+       nothing past the next unreached block is reachable in one go. Worst
+       case across all twelve drops to 1.6 km, which is just the tolerance.
+       Going BACK is untouched — that is the guide tapping, and he is allowed. */
+    const f=flat();
     const cur=f.findIndex(x=>x.si===SI&&x.bi===BI);
-    if(best>cur){ SI=f[best].si; BI=f[best].bi; render(); }
+    let best=Math.max(cur,0);
+    for(let i=best+1;i<f.length;i++){
+      const id=S.sections[f[i].si].blocks[f[i].bi].id;
+      if(PROG[id]==null) continue;      // no pin on this one — step over it, do not stop on it
+      if(PROG[id]>pr+0.2) break;        // not there yet, and nothing past it is either
+      best=i;
+    }
+    let kmh=null; try{ const lf=AIM.live(); kmh = lf ? lf.kmh : null; }catch(e){}
+    if(kmh!=null && kmh < 5) return;            // parked
+    if(best>cur){
+      const step=Math.min(best, cur+1);         // one at a time
+      SI=f[step].si; BI=f[step].bi; render();
+    }
   }
   btn.onclick=()=>{
     if(watch!=null){
       navigator.geolocation.clearWatch(watch); watch=null; pausedUntil=0;
+      try{ AIM.reset(); }catch(e){}        // next time, find the road again
       btn.classList.remove("on","paused");
       if(mark){mark.remove();mark=null;} if(ring){ring.remove();ring=null;}
       __setEta(null,null,null); dropLock();
@@ -1503,15 +2903,56 @@ if("serviceWorker" in navigator) window.addEventListener("load",()=>{
   navigator.serviceWorker.register("sw.js").then(reg=>{
     // check for a new build whenever the app comes back to the foreground
     document.addEventListener("visibilitychange",()=>{ if(!document.hidden) reg.update().catch(()=>{}); });
-    // a new service worker took over -> the next load has the new version
-    let hadCtrl = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener("controllerchange",()=>{
-      if(!hadCtrl){ hadCtrl=true; return; }   // first install, not an update
+    // ── "✨ Updated — tap to reload" ───────────────────────────────────────
+    //
+    // This used to hang off controllerchange alone, with a guard that stayed
+    // quiet when the page loaded without a controller. That guard meant a
+    // HARD REFRESH silently swallowed the notice - the one moment you most
+    // want telling. Now we watch for a WAITING worker instead, which is a
+    // thing that sits there and can be noticed at leisure, and we check for
+    // it three ways so it cannot be missed:
+    //   1. one is already waiting when the page opens
+    //   2. one arrives while the page is open (updatefound -> installed)
+    //   3. the app comes back to the foreground and finds one
+    // The worker no longer barges in on its own, so nothing changes under
+    // the guide mid-tour until the toast is tapped.
+    function offerUpdate(worker){
+      if(!worker) return;
       let tst=document.getElementById("uptoast");
-      if(!tst){ tst=document.createElement("div"); tst.id="uptoast";
-        tst.textContent=(window.T&&T()&&T().ui&&T().ui.updated)||"✨ Updated — tap to reload"; document.body.appendChild(tst);
-        tst.addEventListener("click",()=>location.reload());
-        requestAnimationFrame(()=>tst.classList.add("show")); }
+      if(tst) return;                                  // already offered
+      tst=document.createElement("div"); tst.id="uptoast";
+      tst.textContent=(window.T&&T()&&T().ui&&T().ui.updated)||"✨ Updated — tap to reload";
+      tst.addEventListener("click",()=>{
+        tst.textContent="…";
+        // The reload is the ONLY thing the guide actually asked for, so it
+        // must happen whatever else goes wrong. postMessage throws if the
+        // worker has already gone redundant or activated, and the first
+        // version of this had the reload AFTER that call with nothing
+        // catching it - so the throw ate the reload and a tap did nothing.
+        try{ worker.postMessage({type:"SKIP_WAITING"}); }catch(e){}
+        // If the new worker takes over first, go immediately; otherwise the
+        // timer picks it up. Whichever wins, we reload exactly once.
+        let gone=false;
+        const go=()=>{ if(gone) return; gone=true; location.reload(); };
+        navigator.serviceWorker.addEventListener("controllerchange",go,{once:true});
+        setTimeout(go,600);
+      });
+      document.body.appendChild(tst);
+      requestAnimationFrame(()=>tst.classList.add("show"));
+    }
+    // 1. already waiting when we got here
+    if(reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting);
+    // 2. one turns up while we are looking at the app
+    reg.addEventListener("updatefound",()=>{
+      const nw=reg.installing;
+      if(!nw) return;
+      nw.addEventListener("statechange",()=>{
+        if(nw.state==="installed" && navigator.serviceWorker.controller) offerUpdate(nw);
+      });
+    });
+    // 3. belt and braces on returning to the foreground
+    document.addEventListener("visibilitychange",()=>{
+      if(!document.hidden && reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting);
     });
   }).catch(()=>{});
 });
@@ -1592,5 +3033,23 @@ if("serviceWorker" in navigator) window.addEventListener("load",()=>{
   pane.addEventListener("scroll",()=>{if(pane.scrollTop>90)tuck(true);},{passive:true});
 })();
 </script>
+<!-- update-toast live test, 2026-09-24 -->
+
+<!-- NO CREW SWITCHER ON THE GUEST APP. EVER. Removed 30 Sep 2026, Ritchie's call,
+     and he was right. It used to load /app/iguide-crew.js here and rely on a
+     ?crew=1 flag to stay hidden from passengers. That was not a lock, it was a
+     curtain:
+       · the flag travels IN THE URL, so a link copied from a crew tab — the way
+         anyone shares a link — hands a passenger the door
+       · the <nav> was built into the DOM with live /guide/ and /editor/ hrefs in
+         it, so "hidden" meant one devtools poke, or one CSS failure, away
+       · it injected its stylesheet into every guest's page for a bar no guest is
+         ever allowed to see
+     The switcher still exists and still works — it is loaded by /guide/ and
+     /editor/, which are the two places that are already behind the door. Getting
+     back to the guest view from there is a link, not a floating bar.
+     DO NOT RE-ADD IT HERE. There is no flag, no query string and no session
+     value that makes a back-office link on a passenger's phone acceptable. -->
+
 </body>
 </html>
